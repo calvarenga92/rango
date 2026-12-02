@@ -1,0 +1,44 @@
+# Testes de integração no Oracle 23ai Free (Testcontainers).
+# O runner do GitHub tem Docker: o teste sobe o Oracle de verdade, o Flyway aplica a V1
+# e o Hibernate valida o schema. Se os testes forem pulados, a esteira falha.
+name: Oracle 23ai
+
+on:
+  push:
+    branches: [main, ci-oracle]
+  workflow_dispatch:
+
+jobs:
+  oracle:
+    name: Backend no Oracle 23ai (Testcontainers)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Testes de integração no Oracle 23ai
+        run: mvn -B verify -Dtest=NENHUM -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PedidoOracleIT
+      - name: Confere que os testes do Oracle rodaram (nenhum pulado)
+        if: always()
+        run: |
+          r=target/failsafe-reports/TEST-com.rango.rastreador.pedido.PedidoOracleIT.xml
+          test -f "$r" || { echo "relatório do PedidoOracleIT não encontrado"; exit 1; }
+          linha=$(grep -o '<testsuite[^>]*>' "$r")
+          echo "$linha"
+          testes=$(echo "$linha" | grep -o 'tests="[0-9]*"' | grep -o '[0-9]*')
+          pulados=$(echo "$linha" | grep -o 'skipped="[0-9]*"' | grep -o '[0-9]*')
+          falhas=$(echo "$linha" | grep -o 'failures="[0-9]*"' | grep -o '[0-9]*')
+          erros=$(echo "$linha" | grep -o 'errors="[0-9]*"' | grep -o '[0-9]*')
+          {
+            echo "### Oracle 23ai Free (Testcontainers)"
+            echo "| testes | pulados | falhas | erros |"
+            echo "|---|---|---|---|"
+            echo "| $testes | $pulados | $falhas | $erros |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$testes" -gt 0 ] && [ "$pulados" = "0" ] && [ "$falhas" = "0" ] && [ "$erros" = "0" ]
