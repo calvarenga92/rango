@@ -1,0 +1,18 @@
+# Oracle Database 23ai Free para rodar a API local no perfil "oracle".
+#   docker compose -f docker-compose.oracle.yml up -d
+#   mvn spring-boot:run -Dspring-boot.run.profiles=oracle
+# Usuario e senha so de desenvolvimento (rango/rango), no pluggable database FREEPDB1.
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart
+    ports:
+      - "1521:1521"
+    environment:
+      ORACLE_PASSWORD: senha-dev-oracle
+      APP_USER: rango
+      APP_USER_PASSWORD: rango
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 20

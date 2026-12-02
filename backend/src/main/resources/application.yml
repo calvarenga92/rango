@@ -12,6 +12,10 @@ spring:
       ddl-auto: update
     open-in-view: false
 
+  # Migracoes Flyway so no perfil oracle (ver application-oracle.yml); o SQLite segue com ddl-auto.
+  flyway:
+    enabled: false
+
 app:
   # Conta de visitante (teste / 123456) e pedidos de exemplo ao ligar.
   demo:

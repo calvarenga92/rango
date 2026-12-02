@@ -1,0 +1,28 @@
+# Perfil "oracle": a mesma API rodando no Oracle Database 23ai Free.
+#   docker compose -f docker-compose.oracle.yml up -d
+#   mvn spring-boot:run -Dspring-boot.run.profiles=oracle
+# No Oracle o schema e versionado por migracao (Flyway) e o Hibernate so VALIDA:
+# nenhuma tabela nasce de ddl-auto, toda mudanca de banco vira um V<n>__*.sql revisado.
+spring:
+  datasource:
+    url: ${ORACLE_URL:jdbc:oracle:thin:@localhost:1521/FREEPDB1}
+    username: ${ORACLE_USUARIO:rango}
+    password: ${ORACLE_SENHA:rango}
+    driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      maximum-pool-size: 10
+
+  jpa:
+    database-platform: org.hibernate.dialect.OracleDialect
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # agrupa INSERT/UPDATE em lote numa ida ao banco
+        jdbc.batch_size: 20
+        order_inserts: true
+        order_updates: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration/oracle

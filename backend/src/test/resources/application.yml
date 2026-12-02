@@ -9,6 +9,9 @@ spring:
       ddl-auto: create-drop
     open-in-view: false
 
+  flyway:
+    enabled: false
+
 app:
   demo:
     ativo: false
