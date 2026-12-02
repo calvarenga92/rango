@@ -1,5 +1,7 @@
 # Rango — Rastreador de Pedidos
 
+[![CI](https://github.com/calvarenga92/rango/actions/workflows/ci.yml/badge.svg)](https://github.com/calvarenga92/rango/actions/workflows/ci.yml)
+
 Projeto pessoal de Claudio Alvarenga: um rastreador de pedidos de delivery, com API REST em Java + Spring Boot e interface web em React. Cobre o ciclo de vida do pedido, do recebimento à entrega, com autenticação por JWT.
 
 ## No ar
@@ -45,12 +47,24 @@ npm install
 npm run dev
 ```
 
+**Com Oracle** (Oracle Database 23ai Free em Docker, perfil `oracle`):
+
+```bash
+cd backend
+docker compose -f docker-compose.oracle.yml up -d
+mvn spring-boot:run -Dspring-boot.run.profiles=oracle
+```
+
+No Oracle o schema é criado pela migração Flyway (`db/migration/oracle/V1__cria_tabelas.sql`) e o Hibernate só valida (`ddl-auto: validate`).
+
 **Testes:**
 
 ```bash
 cd backend
 mvn verify
 ```
+
+Os testes do Oracle (`PedidoOracleIT`) sobem um Oracle num container com Testcontainers; sem Docker na máquina eles são pulados. No GitHub Actions rodam sempre.
 
 ## API
 
@@ -122,6 +136,22 @@ O `@PreUpdate` que atualiza `atualizadoEm` só dispara no flush, que por padrão
 
 A correção foi `saveAndFlush` apenas nesse ponto. Não é algo para espalhar: forçar flush em todo lugar anula o batching do Hibernate.
 
+### Oracle com schema versionado (Flyway) e Hibernate só validando
+
+O perfil `oracle` roda a mesma API no Oracle 23ai. O schema nasce da migração `V1__cria_tabelas.sql`, revisada à mão, e não do `ddl-auto`: toda mudança de banco vira um arquivo versionado, com histórico em `flyway_schema_history`. O Hibernate fica em `validate` e derruba a aplicação na subida se entidade e tabela divergirem.
+
+Pontos que são do Oracle: `IDENTITY` (12c+) para gerar o id, `VARCHAR2(n CHAR)` para contar caracteres e não bytes, `NUMBER(10,2)` para dinheiro, `CHECK` com os status válidos (o banco também protege a regra) e índice explícito em `item_pedido.pedido_id` — o Oracle não indexa chave estrangeira sozinho, e sem ele o `join fetch` da listagem faria full scan.
+
+O `jdbc.batch_size` agrupa INSERTs em lote. Com `IDENTITY` o Hibernate não consegue fazer batch de insert (precisa do id de volta a cada linha); se o volume de escrita crescer, a troca é para `SEQUENCE` com `allocationSize`.
+
+### N+1 coberto por teste
+
+`PedidoConsultasIT` (e o equivalente no Oracle) liga as estatísticas do Hibernate e afirma que listar 5 pedidos com itens executa **1** query. Se alguém trocar o `join fetch` por um `findAll()`, o teste quebra antes de chegar em produção.
+
+### Esteira no GitHub Actions
+
+Todo push e pull request na `main` roda `mvn verify` (unitários, integração e Oracle via Testcontainers) e `lint` + `build` do front. O deploy segue automático: API no Render por imagem Docker, front na Vercel.
+
 ### Front sem roteador e sem biblioteca de estado
 
 A aplicação tem duas telas e a alternância depende só de estar autenticado ou não. React Router resolveria um problema que não existe aqui, e state manager também não: o estado é um contexto de autenticação e uma lista vinda da API.
@@ -144,11 +174,11 @@ Escolhi `sessionStorage` em vez de `localStorage`: a sessão morre quando a aba 
 
 Testes unitários (`*Test`) rodam no Surefire com `mvn test`: são rápidos e não sobem contexto. Testes de integração (`*IT`) rodam no Failsafe com `mvn verify`: sobem a aplicação inteira e batem na API real, passando pelo filtro JWT.
 
-A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 27 testes no total, cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
+A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 33 testes no total (mais 3 contra o Oracle), cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
 
 ## O que eu faria com mais tempo
 
-- **Migrations com Flyway** no lugar de `ddl-auto: update`. Funciona para um projeto pequeno, mas não é aceitável em produção: não há controle de versão do schema nem caminho de rollback.
+- **Flyway também no SQLite de produção.** No Oracle o schema já é versionado; o deploy gratuito ainda usa SQLite com `ddl-auto: update`.
 - **Refresh token.** Hoje o token expira em 2 horas e o usuário precisa entrar de novo. O front já trata o 401 como sessão expirada, então o encaixe existe.
 - **Paginação na listagem.** `GET /api/pedidos` devolve tudo. Com volume real isso não se sustenta.
 - **Testes de componente no front** com React Testing Library, cobrindo os quatro estados e o rollback da atualização otimista.
