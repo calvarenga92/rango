@@ -22,9 +22,12 @@ Optei por monorepo com `backend/` e `frontend/` no mesmo repositório. Para um p
 
 ```
 .
-├── backend/    API REST — Java 21 + Spring Boot 3
-└── frontend/   SPA — React + TypeScript + Vite
+├── backend/           API REST — Java 21 + Spring Boot 3
+├── frontend/          SPA — React + TypeScript + Vite
+└── frontend-angular/  SPA — Angular 19 (mesma API, mesmo contrato de erro)
 ```
+
+A interface em Angular repete o fluxo principal (login, quadro por status, avanço de status e novo pedido) com componentes standalone, signals, RxJS, interceptor de JWT e formulários reativos. Detalhes em [`frontend-angular/README.md`](frontend-angular/README.md).
 
 ## Como rodar
 
@@ -45,6 +48,14 @@ O banco SQLite é criado automaticamente em `backend/rastreador.db` na primeira 
 cd frontend
 npm install
 npm run dev
+```
+
+**Frontend em Angular** (sobe em `http://localhost:4200`):
+
+```bash
+cd frontend-angular
+npm install
+npm start
 ```
 
 **Com Oracle** (Oracle Database 23ai Free em Docker, perfil `oracle`):

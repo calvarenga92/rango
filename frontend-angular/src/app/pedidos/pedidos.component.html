@@ -1,0 +1,68 @@
+<header class="topo">
+  <p class="marca">Rango <span class="selo">Angular</span></p>
+  <div class="topo__acoes">
+    <button class="botao" type="button" (click)="recarregar()">Atualizar</button>
+    <button class="botao botao--primario" type="button" (click)="formAberto.set(true)">+ Novo pedido</button>
+    <button class="botao botao--fantasma" type="button" (click)="sair()">Sair</button>
+  </div>
+</header>
+
+<main class="pagina">
+  @if (formAberto()) {
+    <app-novo-pedido (criado)="pedidoCriado($event)" (fechar)="formAberto.set(false)" />
+  }
+
+  @if (aviso(); as mensagem) {
+    <p class="alerta" role="alert">{{ mensagem }} <button class="link" type="button" (click)="aviso.set(null)">ok</button></p>
+  }
+  @if (erro(); as mensagem) {
+    <p class="alerta" role="alert">{{ mensagem }}</p>
+  }
+
+  @if (carregando()) {
+    <p class="apoio">Carregando pedidos… (a API no plano grátis pode levar até 1 min para ligar)</p>
+  } @else {
+    <section class="quadro">
+      @for (coluna of colunas(); track coluna.id) {
+        <div class="coluna" [attr.data-status]="coluna.id">
+          <h2 class="coluna__titulo">{{ coluna.titulo }} <span class="contagem">{{ coluna.pedidos.length }}</span></h2>
+
+          @for (pedido of coluna.pedidos; track pedido.id) {
+            <article class="cartao pedido" [attr.data-status]="pedido.status.toLowerCase()">
+              <header class="pedido__topo">
+                <span class="numero">#{{ pedido.id }}</span>
+                <span class="etiqueta">{{ rotulo[pedido.status] }}</span>
+              </header>
+              <h3>{{ pedido.cliente }}</h3>
+              <p class="apoio">{{ pedido.enderecoEntrega }}</p>
+              <ul class="pedido__itens">
+                @for (item of pedido.itens; track item.id) {
+                  <li>{{ item.quantidade }}× {{ item.descricao }}</li>
+                }
+              </ul>
+              <p class="pedido__rodape">
+                <span>{{ totalItens(pedido) }} {{ totalItens(pedido) === 1 ? 'item' : 'itens' }}</span>
+                <strong class="numero">{{ pedido.valorTotal | currency: 'BRL' }}</strong>
+              </p>
+              <p class="apoio">Atualizado {{ pedido.atualizadoEm | date: 'dd/MM HH:mm' }}</p>
+
+              @if (pedido.transicoesDisponiveis.length) {
+                <div class="pedido__acoes">
+                  @for (proximo of pedido.transicoesDisponiveis; track proximo) {
+                    <button type="button" class="botao"
+                      [class.botao--primario]="proximo !== 'CANCELADO'"
+                      [class.botao--fantasma]="proximo === 'CANCELADO'"
+                      [disabled]="mudando() === pedido.id"
+                      (click)="mudarStatus(pedido, proximo)">{{ acao[proximo] }}</button>
+                  }
+                </div>
+              }
+            </article>
+          } @empty {
+            <p class="apoio vazio">Nenhum pedido aqui.</p>
+          }
+        </div>
+      }
+    </section>
+  }
+</main>

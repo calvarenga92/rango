@@ -1,0 +1,42 @@
+<main class="login">
+  <section class="cartao login__cartao">
+    <p class="marca">Rango <span class="selo">Angular</span></p>
+    <h1>{{ modo() === 'entrar' ? 'Entrar' : 'Criar conta' }}</h1>
+    <p class="apoio">Rastreador de pedidos · a mesma API Java + Spring Boot do front em React.</p>
+
+    <form [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+      <label>
+        E-mail
+        <input formControlName="email" autocomplete="username" />
+      </label>
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <small class="campo-erro">Informe o e-mail.</small>
+      }
+
+      <label>
+        Senha
+        <input type="password" formControlName="senha" autocomplete="current-password" />
+      </label>
+      @if (form.controls.senha.touched && form.controls.senha.invalid) {
+        <small class="campo-erro">A senha tem pelo menos 6 caracteres.</small>
+      }
+
+      @if (erro(); as mensagem) {
+        <p class="alerta" role="alert">{{ mensagem }}</p>
+      }
+
+      <button class="botao botao--primario" type="submit" [disabled]="enviando()">
+        {{ enviando() ? 'Aguarde…' : modo() === 'entrar' ? 'Entrar' : 'Cadastrar' }}
+      </button>
+    </form>
+
+    <button class="botao botao--fantasma" type="button" (click)="alternarModo()">
+      {{ modo() === 'entrar' ? 'Não tem conta? Cadastrar' : 'Já tem conta? Entrar' }}
+    </button>
+
+    <div class="demo">
+      <p class="apoio">Só quer conhecer? Conta de visitante: <code>{{ demo.email }}</code> / <code>{{ demo.senha }}</code></p>
+      <button class="botao" type="button" (click)="usarDemo()" [disabled]="enviando()">Entrar como visitante</button>
+    </div>
+  </section>
+</main>

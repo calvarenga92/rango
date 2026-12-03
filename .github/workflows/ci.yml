@@ -1,5 +1,6 @@
 # Esteira de integração contínua: todo push e pull request na main
-# compila e testa o backend (unitários + integração) e o frontend (lint + build).
+# compila e testa o backend (unitários + integração), o frontend React (lint + build)
+# e o frontend Angular (testes + build).
 # O deploy continua automático: Render (API, por imagem Docker) e Vercel (SPA).
 name: CI
 
@@ -41,4 +42,21 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run build
+
+  frontend-angular:
+    name: Frontend (Angular)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-angular
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend-angular/package-lock.json
+      - run: npm ci
+      - run: npm test -- --watch=false --browsers=ChromeHeadless
       - run: npm run build

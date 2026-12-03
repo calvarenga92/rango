@@ -1,0 +1,53 @@
+<form class="cartao novo" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+  <header class="novo__topo">
+    <h2>Novo pedido</h2>
+    <button class="botao botao--fantasma" type="button" (click)="fechar.emit()">Fechar</button>
+  </header>
+
+  <div class="grade-2">
+    <label>
+      Cliente
+      <input formControlName="cliente" />
+    </label>
+    <label>
+      Endereço de entrega
+      <input formControlName="enderecoEntrega" />
+    </label>
+  </div>
+
+  <div formArrayName="itens" class="itens">
+    @for (item of itens.controls; track item; let i = $index) {
+      <div class="item" [formGroupName]="i">
+        <label class="item__descricao">
+          Item
+          <input formControlName="descricao" placeholder="Ex.: X-burger" />
+        </label>
+        <label>
+          Qtd.
+          <input type="number" min="1" formControlName="quantidade" />
+        </label>
+        <label>
+          Preço (R$)
+          <input type="number" min="0.01" step="0.01" formControlName="precoUnitario" />
+        </label>
+        <button class="botao botao--fantasma" type="button" (click)="removerItem(i)" [disabled]="itens.length === 1"
+          aria-label="Remover item">✕</button>
+      </div>
+    }
+  </div>
+
+  @if (form.touched && form.invalid) {
+    <small class="campo-erro">Preencha cliente, endereço e cada item (quantidade ≥ 1, preço maior que zero).</small>
+  }
+  @if (erro(); as mensagem) {
+    <p class="alerta" role="alert">{{ mensagem }}</p>
+  }
+
+  <footer class="novo__rodape">
+    <button class="botao" type="button" (click)="adicionarItem()">+ Item</button>
+    <span class="total">Total {{ total() | currency: 'BRL' }}</span>
+    <button class="botao botao--primario" type="submit" [disabled]="enviando()">
+      {{ enviando() ? 'Salvando…' : 'Criar pedido' }}
+    </button>
+  </footer>
+</form>
