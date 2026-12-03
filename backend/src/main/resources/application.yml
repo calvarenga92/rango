@@ -25,7 +25,7 @@ app:
     expiracao-minutos: 120
   cors:
     # Origens do front autorizadas, separadas por virgula. Em producao vem do ambiente.
-    origens: ${CORS_ORIGENS:http://localhost:5173}
+    origens: ${CORS_ORIGENS:http://localhost:5173,http://localhost:4200}
 
 server:
   port: ${PORT:8080}
