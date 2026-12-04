@@ -2,14 +2,15 @@
 
 [![CI](https://github.com/calvarenga92/rango/actions/workflows/ci.yml/badge.svg)](https://github.com/calvarenga92/rango/actions/workflows/ci.yml)
 
-Projeto pessoal de Claudio Alvarenga: um rastreador de pedidos de delivery, com API REST em Java + Spring Boot e interface web em React. Cobre o ciclo de vida do pedido, do recebimento à entrega, com autenticação por JWT.
+Projeto pessoal de Claudio Alvarenga: um rastreador de pedidos de delivery, com API REST em Java + Spring Boot e duas interfaces web: a principal em React e uma segunda em Angular, feita para estudo. Cobre o ciclo de vida do pedido, do recebimento à entrega, com autenticação por JWT.
 
 ## No ar
 
-- Interface: https://rango-rastreador.vercel.app
+- Interface em React (principal): https://rango-rastreador.vercel.app
+- Interface em Angular (estudo): https://rango-angular.vercel.app
 - API: https://foody-rastreador-api.onrender.com (saúde em `/api/saude`)
 
-Não há usuário de teste: crie uma conta na tela de entrada, no modo "cadastrar". A API roda no plano gratuito do Render e dorme quando fica ociosa, então a primeira requisição pode levar até um minuto. O banco é SQLite dentro do container e é recriado a cada novo deploy.
+As duas interfaces usam a mesma API e o mesmo banco. Para entrar sem criar conta, use "Entrar como visitante" (`teste` / `123456`), ou crie uma conta no modo "cadastrar". A API roda no plano gratuito do Render e dorme quando fica ociosa, então a primeira requisição pode levar até um minuto. O banco é SQLite dentro do container e é recriado a cada novo deploy.
 
 ## Design e fluxo de UX
 
@@ -27,7 +28,7 @@ Optei por monorepo com `backend/` e `frontend/` no mesmo repositório. Para um p
 └── frontend-angular/  SPA — Angular 19 (mesma API, mesmo contrato de erro)
 ```
 
-A interface em Angular repete o fluxo principal (login, quadro por status, avanço de status e novo pedido) com componentes standalone, signals, RxJS, interceptor de JWT e formulários reativos. Detalhes em [`frontend-angular/README.md`](frontend-angular/README.md).
+A interface em Angular é de estudo: repete o fluxo principal (login, quadro por status, avanço de status e novo pedido) com componentes standalone, signals, RxJS, interceptor de JWT e formulários reativos. Detalhes em [`frontend-angular/README.md`](frontend-angular/README.md).
 
 ## Como rodar
 

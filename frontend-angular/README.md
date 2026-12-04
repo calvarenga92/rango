@@ -1,6 +1,8 @@
 # Rango — front em Angular
 
-Segunda interface do Rango, em **Angular 19**, consumindo a mesma API Java + Spring Boot do front em React (`../frontend`). Existe para mostrar o mesmo contrato de API atendido por outro framework.
+Segunda interface do Rango, em **Angular 19**, feita para estudo e consumindo a mesma API Java + Spring Boot do front em React (`../frontend`), que segue como a principal. Mostra o mesmo contrato de API atendido por outro framework.
+
+No ar: https://rango-angular.vercel.app (deploy pela CLI da Vercel: `npx vercel deploy --prod` dentro desta pasta).
 
 ## O que tem
 
