@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { requisitar } from '../api/client';
+import { chaveDoEnvio, envioConcluido } from '../api/idempotencia';
 import type { NovoPedido, Pedido, StatusPedido } from '../api/tipos';
 import { useAuth } from '../auth/contexto';
 
@@ -35,7 +36,9 @@ export function usePedidos() {
         metodo: 'POST',
         corpo: novo,
         token,
+        cabecalhos: { 'Idempotency-Key': chaveDoEnvio(novo) },
       });
+      envioConcluido();
       setPedidos((atuais) => [criado, ...atuais]);
     },
     [token],

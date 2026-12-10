@@ -8,6 +8,11 @@ const POR_CODIGO: Record<string, string> = {
   TRANSICAO_INVALIDA: 'Esse pedido não pode ir para esse status.',
   PEDIDO_NAO_ENCONTRADO: 'Pedido não encontrado.',
   NAO_AUTENTICADO: 'Sua sessão expirou. Entre novamente.',
+  LIMITE_REQUISICOES: 'Muitas ações em pouco tempo. Aguarde alguns segundos e tente de novo.',
+  REQUISICAO_EM_ANDAMENTO: 'Esse pedido ainda está sendo criado. Aguarde um instante.',
+  CHAVE_IDEMPOTENCIA_REUTILIZADA: 'Não foi possível confirmar esse pedido. Tente enviar de novo.',
+  PEDIDO_RESERVADO: 'Outra pessoa está mexendo nesse pedido agora. Tente de novo em instantes.',
+  SERVICO_INDISPONIVEL: 'Esse recurso está indisponível no momento. Tente de novo em instantes.',
 };
 
 export function mensagemDoErro(erro: unknown): string {

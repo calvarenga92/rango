@@ -20,6 +20,7 @@ interface Opcoes {
   metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   corpo?: unknown;
   token?: string | null;
+  cabecalhos?: Record<string, string>;
 }
 
 // A API roda no plano gratuito do Render, que desliga depois de ~15 min sem
@@ -69,7 +70,7 @@ export async function requisitar<T>(caminho: string, opcoes: Opcoes = {}): Promi
 }
 
 async function chamar<T>(caminho: string, opcoes: Opcoes): Promise<T> {
-  const { metodo = 'GET', corpo, token } = opcoes;
+  const { metodo = 'GET', corpo, token, cabecalhos } = opcoes;
 
   let resposta: Response;
 
@@ -79,6 +80,7 @@ async function chamar<T>(caminho: string, opcoes: Opcoes): Promise<T> {
       headers: {
         ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...cabecalhos,
       },
       body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
     });
