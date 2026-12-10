@@ -3,14 +3,20 @@ package com.rango.rastreador.pedido;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class PedidoService {
 
     private final PedidoRepository pedidoRepository;
+    private final PedidoCache cache;
+    private final ReservaPedidoService reservas;
 
-    public PedidoService(PedidoRepository pedidoRepository) {
+    public PedidoService(PedidoRepository pedidoRepository, PedidoCache cache, ReservaPedidoService reservas) {
         this.pedidoRepository = pedidoRepository;
+        this.cache = cache;
+        this.reservas = reservas;
     }
 
     @Transactional
@@ -30,20 +36,57 @@ public class PedidoService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    /** Cache-aside: Redis primeiro; faltou, vai ao banco e guarda por 60 s. */
     public PedidoResponse buscarPorId(Long id) {
-        return pedidoRepository.buscarPorIdComItens(id)
-                .map(PedidoResponse::de)
-                .orElseThrow(() -> new PedidoNaoEncontradoException(id));
+        return cache.buscar(id).orElseGet(() -> {
+            PedidoResponse pedido = pedidoRepository.buscarPorIdComItens(id)
+                    .map(PedidoResponse::de)
+                    .orElseThrow(() -> new PedidoNaoEncontradoException(id));
+            cache.guardar(pedido);
+            return pedido;
+        });
     }
 
     @Transactional
     public PedidoResponse atualizarStatus(Long id, StatusPedido novoStatus) {
+        return atualizarStatus(id, novoStatus, null);
+    }
+
+    /**
+     * Muda o status respeitando a reserva: pedido reservado por outra pessoa → 409 PEDIDO_RESERVADO.
+     * O cache so e apagado DEPOIS do commit: apagar antes deixaria uma leitura concorrente
+     * regravar o status velho no cache enquanto a transacao ainda nao terminou.
+     */
+    @Transactional
+    public PedidoResponse atualizarStatus(Long id, StatusPedido novoStatus, String usuario) {
+        if (usuario != null) {
+            reservas.verificarPodeAlterar(id, usuario);
+        }
         Pedido pedido = pedidoRepository.buscarPorIdComItens(id)
                 .orElseThrow(() -> new PedidoNaoEncontradoException(id));
 
         pedido.alterarStatus(novoStatus);
+        PedidoResponse atualizado = PedidoResponse.de(pedidoRepository.saveAndFlush(pedido));
 
-        return PedidoResponse.de(pedidoRepository.saveAndFlush(pedido));
+        depoisDoCommit(() -> {
+            cache.remover(id);
+            if (usuario != null) {
+                reservas.liberarSeDono(id, usuario);
+            }
+        });
+        return atualizado;
+    }
+
+    private static void depoisDoCommit(Runnable acao) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            acao.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                acao.run();
+            }
+        });
     }
 }

@@ -89,7 +89,11 @@ Todas as rotas abaixo de `/api/pedidos` exigem o header `Authorization: Bearer <
 | POST | `/api/pedidos` | Cria pedido com itens |
 | GET | `/api/pedidos` | Lista pedidos |
 | GET | `/api/pedidos/{id}` | Busca pedido por id |
-| PATCH | `/api/pedidos/{id}/status` | Atualiza o status do pedido |
+| PATCH | `/api/pedidos/{id}/status` | Atualiza o status do pedido (409 `PEDIDO_RESERVADO` se outra pessoa reservou) |
+| POST | `/api/pedidos/{id}/reserva` | Reserva o pedido por 2 min para quem chamou (renova se já for dele) |
+| DELETE | `/api/pedidos/{id}/reserva` | Libera a reserva (só o dono) |
+
+`POST /api/pedidos` aceita o header opcional `Idempotency-Key`: reenviar com a mesma chave devolve o mesmo pedido (`Idempotency-Replayed: true`) em vez de criar outro.
 
 Erros seguem um contrato único:
 
@@ -160,9 +164,24 @@ O `jdbc.batch_size` agrupa INSERTs em lote. Com `IDENTITY` o Hibernate não cons
 
 `PedidoConsultasIT` (e o equivalente no Oracle) liga as estatísticas do Hibernate e afirma que listar 5 pedidos com itens executa **1** query. Se alguém trocar o `join fetch` por um `findAll()`, o teste quebra antes de chegar em produção.
 
+### Redis: cache, limite, idempotência e reserva com prazo
+
+O Redis é acelerador e proteção, não fonte da verdade: o pedido mora no banco. Por isso a regra é **Redis fora não derruba a API**. Tudo passa por `RedisSeguro`: timeout de 300 ms e, depois de uma falha, 30 s sem tentar (um disjuntor simples, para não pagar o timeout em toda requisição). Sem `REDIS_URL` a API sobe igual, sem esses quatro recursos.
+
+| uso | como | Redis fora |
+|---|---|---|
+| **Cache do pedido** (`GET /api/pedidos/{id}`) | cache-aside com TTL de 60 s; mudar o status apaga a chave **depois do commit** (apagar antes deixaria uma leitura concorrente regravar o status velho) | lê do banco |
+| **Limite de requisições** | janela fixa de 1 min com `INCR` + `PEXPIRE` num script Lua (atômico); logado conta por usuário (120/min), anônimo por IP (30/min, protege o login de força bruta); estourou → 429 `LIMITE_REQUISICOES` com `Retry-After` | deixa passar |
+| **Idempotência na criação** | `SET NX` marca "em andamento" por 30 s; criou → grava o id por 24 h; falhou → apaga. Mesma chave com outro corpo → 422 `CHAVE_IDEMPOTENCIA_REUTILIZADA`; ainda processando → 409 `REQUISICAO_EM_ANDAMENTO` | cria sem idempotência (pode duplicar num reenvio: perder a venda é pior) |
+| **Reserva com prazo** | como assento bloqueado: `SET PX` com o dono, expira sozinha em 2 min; reservar, conferir e liberar (compare-and-delete) em Lua, para duas pessoas não verem "livre" ao mesmo tempo | reservar → 503 `SERVICO_INDISPONIVEL` (nunca "reservado" de mentira); mudar status segue |
+
+O IP do anônimo é o **último** do `X-Forwarded-For`: o proxy do Render acrescenta o IP real no fim, e o começo do cabeçalho pode ser forjado pelo cliente. Os dois fronts mandam a `Idempotency-Key` no novo pedido: o mesmo conteúdo reenviado leva a mesma chave.
+
+Testes: `RedisIT` e `RedisLimiteIT` sobem um Redis 7 de verdade (Testcontainers) e a esteira falha se forem pulados; `RedisForaIT` aponta para uma porta sem Redis e prova que a API segue funcionando; `RedisSeguroTest` cobre o disjuntor. Em produção, o Redis é um Key Value gratuito do Render na rede interna (`render.yaml`).
+
 ### Esteira no GitHub Actions
 
-Todo push e pull request na `main` roda `mvn verify` (unitários, integração e Oracle via Testcontainers) e `lint` + `build` do front. O deploy segue automático: API no Render por imagem Docker, front na Vercel.
+Todo push e pull request na `main` roda `mvn verify` (unitários, integração, Oracle e Redis via Testcontainers) e `lint` + `build` do front. O deploy segue automático: API no Render por imagem Docker, front na Vercel.
 
 ### Front sem roteador e sem biblioteca de estado
 

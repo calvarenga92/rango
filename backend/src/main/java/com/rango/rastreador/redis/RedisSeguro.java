@@ -1,0 +1,88 @@
+package com.rango.rastreador.redis;
+
+import java.time.Clock;
+import java.util.Optional;
+import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Component;
+
+/**
+ * Porta unica para o Redis. O Redis aqui e acelerador e protecao, nao fonte da verdade
+ * (o pedido mora no banco), entao a regra e: Redis fora nao derruba a API.
+ *
+ * <ul>
+ *   <li>{@link #tentar}: quem pode seguir sem Redis (cache, limite, idempotencia) recebe vazio.</li>
+ *   <li>{@link #exigir}: quem nao tem resposta honesta sem Redis (reserva) recebe 503.</li>
+ * </ul>
+ *
+ * Depois de uma falha o Redis fica "fora" por alguns segundos (um disjuntor simples):
+ * sem isso, cada requisicao pagaria o timeout inteiro enquanto ele estiver caido.
+ */
+@Component
+public class RedisSeguro {
+
+    private static final Logger log = LoggerFactory.getLogger(RedisSeguro.class);
+
+    private final StringRedisTemplate redis;
+    private final long pausaMs;
+    private final Clock relogio;
+    private volatile long foraAte;
+
+    @Autowired
+    public RedisSeguro(ObjectProvider<RedisConnectionFactory> conexao,
+                       @Value("${app.redis.pausa-apos-falha-segundos:30}") long pausaSegundos) {
+        this(conexao.getIfAvailable(), pausaSegundos, Clock.systemUTC());
+    }
+
+    RedisSeguro(RedisConnectionFactory conexao, long pausaSegundos, Clock relogio) {
+        this.redis = conexao == null ? null : new StringRedisTemplate(conexao);
+        this.pausaMs = pausaSegundos * 1000;
+        this.relogio = relogio;
+    }
+
+    /** Executa no Redis; se ele nao estiver configurado ou falhar, devolve vazio e a API segue. */
+    public <T> Optional<T> tentar(String operacao, Function<StringRedisTemplate, T> comando) {
+        if (!disponivel()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(comando.apply(redis));
+        } catch (RuntimeException e) {
+            foraAte = relogio.millis() + pausaMs;
+            log.warn("Redis falhou em '{}' ({}); seguindo sem ele por {} s", operacao, e.getMessage(), pausaMs / 1000);
+            return Optional.empty();
+        }
+    }
+
+    /** Executa no Redis; se ele nao estiver disponivel, lanca {@link RedisIndisponivelException} (503). */
+    public <T> T exigir(String operacao, Function<StringRedisTemplate, T> comando) {
+        if (!disponivel()) {
+            throw new RedisIndisponivelException();
+        }
+        try {
+            return comando.apply(redis);
+        } catch (RuntimeException e) {
+            foraAte = relogio.millis() + pausaMs;
+            log.warn("Redis falhou em '{}' ({}); recurso indisponivel por {} s", operacao, e.getMessage(), pausaMs / 1000);
+            throw new RedisIndisponivelException();
+        }
+    }
+
+    public boolean disponivel() {
+        return redis != null && relogio.millis() >= foraAte;
+    }
+
+    /** Para a saude: "desligado" (sem REDIS_URL), "fora" (falhou ha pouco) ou "ok". Nao faz chamada de rede. */
+    public String estado() {
+        if (redis == null) {
+            return "desligado";
+        }
+        return disponivel() ? "ok" : "fora";
+    }
+}

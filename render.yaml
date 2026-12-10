@@ -11,3 +11,18 @@ services:
         generateValue: true
       - key: CORS_ORIGENS
         sync: false
+      # Redis do Render (Key Value), pela rede interna. Sem ele a API funciona igual,
+      # so sem cache, limite de requisicoes, idempotencia e reserva.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: rango-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: rango-redis
+    plan: free
+    # so a rede interna do Render acessa (nenhum IP de fora)
+    ipAllowList: []
+    # toda chave do app tem prazo (cache, limite, idempotencia, reserva): sob pressao, sai a que vence primeiro
+    maxmemoryPolicy: volatile-ttl

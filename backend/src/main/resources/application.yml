@@ -12,6 +12,14 @@ spring:
       ddl-auto: update
     open-in-view: false
 
+  # O Redis e montado pela RedisConfig so quando REDIS_URL existe; a autoconfiguracao padrao
+  # apontaria para localhost:6379 mesmo sem Redis nenhum.
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
   # Migracoes Flyway so no perfil oracle (ver application-oracle.yml); o SQLite segue com ddl-auto.
   flyway:
     enabled: false
@@ -23,6 +31,27 @@ app:
   jwt:
     secret: ${JWT_SECRET:chave-de-desenvolvimento-trocar-em-producao-min-32-bytes}
     expiracao-minutos: 120
+  redis:
+    # Vazio = sem Redis: a API funciona igual, sem cache, limite, idempotencia nem reserva.
+    url: ${REDIS_URL:}
+    # Redis lento ou fora nao pode segurar a requisicao: 300 ms e a API segue sem ele.
+    timeout-ms: 300
+    # Depois de uma falha, 30 s sem tentar (nao paga o timeout em toda requisicao).
+    pausa-apos-falha-segundos: 30
+  cache:
+    # Rastreamento e o caminho quente: o cliente fica atualizando a tela do pedido.
+    pedido-ttl-segundos: 60
+  limite:
+    # Janela fixa de 1 minuto: logado conta por usuario, anonimo (login/cadastro) por IP.
+    autenticado-por-minuto: 120
+    anonimo-por-minuto: 30
+  idempotencia:
+    ttl-horas: 24
+    # Chave "em andamento" expira sozinha: se o servidor cair no meio, o cliente nao fica travado 24 h.
+    em-andamento-segundos: 30
+  reserva:
+    # Como assento bloqueado: segura o pedido para uma pessoa e expira sozinho.
+    ttl-segundos: 120
   cors:
     # Origens do front autorizadas, separadas por virgula. Em producao vem do ambiente.
     origens: ${CORS_ORIGENS:http://localhost:5173,http://localhost:4200}

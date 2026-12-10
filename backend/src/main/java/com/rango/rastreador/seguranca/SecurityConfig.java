@@ -1,5 +1,7 @@
 package com.rango.rastreador.seguranca;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rango.rastreador.redis.RedisSeguro;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -28,9 +30,13 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final LimiteRequisicoesFilter limiteRequisicoesFilter;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter) {
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter, RedisSeguro redis, ObjectMapper json,
+                          @Value("${app.limite.autenticado-por-minuto:120}") int limiteAutenticado,
+                          @Value("${app.limite.anonimo-por-minuto:30}") int limiteAnonimo) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.limiteRequisicoesFilter = new LimiteRequisicoesFilter(redis, json, limiteAutenticado, limiteAnonimo);
     }
 
     @Bean
@@ -46,6 +52,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(this::naoAutenticado)
                         .accessDeniedHandler(this::acessoNegado))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                // depois do JWT: o limite ja sabe se conta por usuario ou por IP
+                .addFilterAfter(limiteRequisicoesFilter, JwtAuthFilter.class)
                 .build();
     }
 
@@ -60,6 +68,8 @@ public class SecurityConfig {
         config.setAllowedOrigins(origens);
         config.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
+        config.setExposedHeaders(List.of("Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining",
+                "Idempotency-Replayed"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

@@ -26,6 +26,29 @@ jobs:
           cache: maven
       - name: Testes unitários e de integração
         run: mvn -B verify
+      # Os testes do Redis sobem um Redis de verdade (Testcontainers) e sao pulados sem Docker.
+      # Aqui o runner tem Docker: se algum for pulado, a esteira falha em vez de passar sem testar.
+      - name: Confere que os testes do Redis rodaram (nenhum pulado)
+        if: always()
+        run: |
+          {
+            echo "### Redis (Testcontainers)"
+            echo "| classe | testes | pulados | falhas | erros |"
+            echo "|---|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          ok=1
+          for classe in RedisIT RedisLimiteIT; do
+            r=target/failsafe-reports/TEST-com.rango.rastreador.redis.$classe.xml
+            test -f "$r" || { echo "relatório do $classe não encontrado"; ok=0; continue; }
+            linha=$(grep -o '<testsuite[^>]*>' "$r")
+            testes=$(echo "$linha" | grep -o 'tests="[0-9]*"' | grep -o '[0-9]*')
+            pulados=$(echo "$linha" | grep -o 'skipped="[0-9]*"' | grep -o '[0-9]*')
+            falhas=$(echo "$linha" | grep -o 'failures="[0-9]*"' | grep -o '[0-9]*')
+            erros=$(echo "$linha" | grep -o 'errors="[0-9]*"' | grep -o '[0-9]*')
+            echo "| $classe | $testes | $pulados | $falhas | $erros |" >> "$GITHUB_STEP_SUMMARY"
+            { [ "$testes" -gt 0 ] && [ "$pulados" = "0" ] && [ "$falhas" = "0" ] && [ "$erros" = "0" ]; } || ok=0
+          done
+          [ "$ok" = "1" ]
 
   frontend:
     name: Frontend (React + Vite)

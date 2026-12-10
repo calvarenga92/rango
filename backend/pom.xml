@@ -42,6 +42,11 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
+        <!-- Redis: cache, limite de requisições, idempotência e reserva com prazo (opcional: sem REDIS_URL a API segue sem ele) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
         <!-- SQLite: driver + dialeto da comunidade mantido pelo proprio Hibernate -->
         <dependency>
             <groupId>org.xerial</groupId>
