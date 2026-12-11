@@ -63,6 +63,10 @@ export function PedidosPage() {
         <Marca />
         <div className="topo__acoes">
           <AlternarTema />
+          <a className="botao botao--fantasma" href="#redis" aria-label="Redis ao vivo">
+            <Icone nome="chama" />
+            <span className="some-no-celular">Redis ao vivo</span>
+          </a>
           <button type="button" className="botao" onClick={() => setNovoAberto(true)} aria-label="Novo pedido">
             <Icone nome="mais" />
             <span className="some-no-celular">Novo pedido</span>

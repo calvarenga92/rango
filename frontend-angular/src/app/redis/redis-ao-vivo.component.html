@@ -1,0 +1,149 @@
+<header class="topo">
+  <p class="marca">Rango <span class="selo">Angular</span></p>
+  <div class="topo__acoes">
+    <a class="botao" routerLink="/pedidos">Voltar ao quadro</a>
+  </div>
+</header>
+
+<main class="pagina redis">
+  <section class="redis-titulo">
+    <div>
+      <p class="redis-selo">Por dentro da API</p>
+      <h1>Redis ao vivo</h1>
+      <p class="apoio">
+        Os quatro usos do Redis nesta API, rodando de verdade. Cada botão chama o servidor em produção e mostra o que o
+        Redis fez.
+      </p>
+    </div>
+    @if (saude(); as s) {
+      <div class="redis-estado" [attr.data-tom]="estadoRedis[s.redis].tom">
+        <strong>{{ estadoRedis[s.redis].rotulo }}</strong>
+        <span>{{ estadoRedis[s.redis].texto }}</span>
+        @if (s.redis !== 'desligado' && s.cachePedidos; as c) {
+          <small>Desde que o servidor ligou: {{ c.acertos }} leituras vieram do Redis, {{ c.faltas }} foram ao banco.</small>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="cartao redis-principio">
+    <h2>A regra que vale para os quatro</h2>
+    <p>
+      O Redis é <b>acelerador e proteção, não fonte da verdade</b>. O pedido mora no banco. Por isso, se o Redis cair, a
+      API não pode cair junto: todo acesso a ele passa por uma classe só, com <b>timeout de 300 ms</b> por comando e um
+      <b>disjuntor</b> simples. Depois de uma falha, a API fica 30 s sem tentar, para não pagar o timeout em toda
+      requisição. Cada bloco abaixo diz o que acontece nesse caso.
+    </p>
+  </section>
+
+  <div class="redis-grade">
+    <section class="cartao redis-bloco">
+      <span class="redis-bloco__numero">1</span>
+      <h2>Cache do pedido</h2>
+      <p>
+        Quem acompanha uma entrega fica atualizando a tela, e o pedido muda pouco. A leitura usa <b>cache-aside</b>:
+        procura no Redis; se não acha, lê do banco e guarda lá por 60 s. A resposta traz o cabeçalho <code>X-Cache</code>
+        dizendo de onde veio.
+      </p>
+      <p>
+        Quando o status muda, a chave é apagada <b>depois do commit</b>. Se fosse apagada antes, uma leitura no meio da
+        transação poderia regravar o status velho no cache.
+      </p>
+      <button class="botao botao--primario" type="button" (click)="ler()" [disabled]="ocupado() !== null || pedidoId() === null">
+        Ler o pedido {{ pedidoId() !== null ? '#' + pedidoId() : '' }}
+      </button>
+      <p class="redis-dica">Clique duas vezes: a primeira costuma ser MISS e a segunda HIT.</p>
+      <ng-container *ngTemplateOutlet="registro; context: { $implicit: cache.linhas() }" />
+      <p class="redis-se-cair"><b>Se o Redis cair:</b> a leitura vai direto ao banco (BYPASS). Fica mais lenta, nunca errada.</p>
+    </section>
+
+    <section class="cartao redis-bloco">
+      <span class="redis-bloco__numero">2</span>
+      <h2>Limite de requisições</h2>
+      <p>
+        Janela de um minuto contada num <b>script Lua</b>, que soma e põe o prazo na chave de uma vez só: não existe
+        contador que nasça sem validade. Logado, conta <b>por usuário</b> (120 por minuto), então trocar de IP não fura o
+        limite. Sem login, conta <b>por IP</b> (30 por minuto), o que segura tentativa de senha em massa.
+      </p>
+      <p>
+        O IP vem do <b>último</b> valor do <code>X-Forwarded-For</code>, que é quem o proxy do Render viu. O começo desse
+        cabeçalho o próprio cliente pode forjar.
+      </p>
+      <button class="botao botao--primario" type="button" (click)="gastar()" [disabled]="ocupado() !== null">Fazer 10 requisições</button>
+      @if (medidor(); as m) {
+        <div class="redis-medidor" role="meter" aria-label="Limite usado neste minuto" [attr.aria-valuemin]="0" [attr.aria-valuemax]="m.total" [attr.aria-valuenow]="m.total - m.sobra">
+          <div class="redis-medidor__barra" [style.width.%]="usado()"></div>
+          <span>{{ m.total - m.sobra }} de {{ m.total }} usadas neste minuto</span>
+        </div>
+      }
+      <ng-container *ngTemplateOutlet="registro; context: { $implicit: limite.linhas() }" />
+      <p class="redis-se-cair"><b>Se o Redis cair:</b> a requisição passa sem contar. Melhor atender sem limite do que derrubar todo mundo.</p>
+    </section>
+
+    <section class="cartao redis-bloco">
+      <span class="redis-bloco__numero">3</span>
+      <h2>Pedido que não duplica</h2>
+      <p>
+        A rede cai depois que o servidor criou o pedido, o app reenvia, e o cliente paga duas vezes. Para evitar isso, o
+        app manda uma <code>Idempotency-Key</code>. A primeira requisição grava a chave com <code>SET NX</code> (só grava se
+        não existir) marcada como <b>em andamento por 30 s</b>. Depois troca pelo id do pedido, guardado por 24 h.
+      </p>
+      <p>
+        Reenvio com a mesma chave devolve o mesmo pedido. Dois envios ao mesmo tempo: um cria e o outro leva 409. Mesma
+        chave com outro conteúdo é erro de quem chamou: 422.
+      </p>
+      <div class="redis-botoes">
+        <button class="botao botao--primario" type="button" (click)="reenviar()" [disabled]="ocupado() !== null">Enviar e reenviar</button>
+        <button class="botao" type="button" (click)="cliqueDuplo()" [disabled]="ocupado() !== null">Clique duplo</button>
+        <button class="botao" type="button" (click)="outroConteudo()" [disabled]="ocupado() !== null">Mesma chave, outro conteúdo</button>
+      </div>
+      <p class="redis-dica">Os pedidos criados aqui aparecem no quadro como "Demonstração do Redis".</p>
+      <ng-container *ngTemplateOutlet="registro; context: { $implicit: idempotencia.linhas() }" />
+      <p class="redis-se-cair">
+        <b>Se o Redis cair:</b> o pedido é criado sem essa proteção, por decisão. Perder a venda é pior que um raro duplicado.
+      </p>
+    </section>
+
+    <section class="cartao redis-bloco">
+      <span class="redis-bloco__numero">4</span>
+      <h2>Reserva com prazo</h2>
+      <p>
+        Como um assento bloqueado enquanto a pessoa paga: quem reserva segura o pedido por <b>2 minutos</b>. Se outra
+        pessoa tentar mudar o status, leva 409 com o tempo que falta. Ninguém precisa limpar nada: a chave tem
+        <b>TTL</b> e o Redis apaga sozinho.
+      </p>
+      <p>
+        Reservar, conferir e liberar rodam em <b>Lua</b>, de uma vez. Se fossem dois comandos, duas pessoas poderiam ver o
+        pedido livre no mesmo instante e as duas reservarem.
+      </p>
+      <div class="redis-botoes">
+        <button class="botao botao--primario" type="button" (click)="reservar()" [disabled]="ocupado() !== null || pedidoId() === null">
+          {{ reserva()?.reservado ? 'Renovar' : 'Reservar' }} o pedido {{ pedidoId() !== null ? '#' + pedidoId() : '' }}
+        </button>
+        <button class="botao" type="button" (click)="liberar()" [disabled]="ocupado() !== null || !reserva()?.reservado">Liberar</button>
+      </div>
+      @if (reserva(); as r) {
+        @if (r.reservado) {
+          <p class="redis-contador" aria-live="polite">
+            <b>{{ r.segundosRestantes }} s</b> até o Redis apagar a reserva {{ r.suaReserva ? '(ela é sua)' : '(de outra pessoa)' }}
+          </p>
+        }
+      }
+      <ng-container *ngTemplateOutlet="registro; context: { $implicit: reservas.linhas() }" />
+      <p class="redis-se-cair">
+        <b>Se o Redis cair:</b> aqui ele não é ignorado. Reservar responde 503, porque dizer "reservado" sem estar seria
+        pior que recusar.
+      </p>
+    </section>
+  </div>
+</main>
+
+<ng-template #registro let-linhas>
+  @if (linhas.length) {
+    <ol class="redis-registro" aria-live="polite">
+      @for (l of linhas; track l.id) {
+        <li class="redis-registro__linha" [attr.data-tom]="l.tom">{{ l.texto }}</li>
+      }
+    </ol>
+  }
+</ng-template>

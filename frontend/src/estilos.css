@@ -1506,3 +1506,106 @@ input[aria-invalid="true"] {
   font-weight: 700;
   color: var(--marca);
 }
+
+/* Redis ao vivo: os quatro usos do Redis com botões que chamam a API de verdade */
+a.botao { text-decoration: none; }
+.redis-pagina .quadro-titulo { align-items: flex-start; flex-wrap: wrap; }
+.redis-pagina .quadro-titulo > div:first-child { max-width: 620px; }
+
+.redis-estado {
+  display: grid;
+  gap: 4px;
+  max-width: 340px;
+  padding: 14px 16px;
+  border-radius: var(--raio-p);
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  font-size: 0.85rem;
+  color: rgb(255 240 230 / 80%);
+}
+.redis-estado strong { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 1rem; }
+.redis-estado strong::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #9c8b80; }
+.redis-estado--bom strong::before { background: #5ee68f; box-shadow: 0 0 0 4px rgb(94 230 143 / 20%); }
+.redis-estado--ruim strong::before { background: #ff6b78; }
+.redis-estado small { color: rgb(255 240 230 / 60%); }
+
+.redis-principio { padding: 20px 24px; margin-bottom: 20px; }
+.redis-principio h2 { font-size: 1.05rem; margin-bottom: 6px; }
+.redis-principio p { color: var(--texto-apoio); line-height: 1.6; }
+
+.redis-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 20px; }
+
+.redis-bloco { position: relative; display: grid; align-content: start; gap: 12px; padding: 24px; }
+.redis-bloco h2 { font-size: 1.2rem; padding-right: 40px; }
+.redis-bloco p { color: var(--texto-apoio); font-size: 0.9rem; line-height: 1.6; }
+.redis-bloco p b { color: var(--texto); }
+.redis-bloco code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--superficie-2);
+  font-family: var(--fonte-numero);
+  font-size: 0.8em;
+}
+.redis-bloco > .botao { justify-self: start; }
+.redis-bloco__numero {
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  color: var(--acento);
+  font-family: var(--fonte-numero);
+  font-size: 1.5rem;
+  font-weight: 800;
+  opacity: 0.5;
+}
+
+.redis-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.redis-dica { font-size: 0.8rem !important; }
+
+.redis-registro { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.redis-registro__linha {
+  padding: 8px 12px;
+  border-left: 3px solid var(--borda-forte);
+  border-radius: 6px;
+  background: var(--superficie-2);
+  font-family: var(--fonte-numero);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.redis-registro__linha:first-child { animation: redis-entra 0.25s ease-out; }
+.redis-registro__linha--bom { border-left-color: light-dark(#15803d, #5ee68f); }
+.redis-registro__linha--ruim { border-left-color: var(--perigo); }
+@keyframes redis-entra { from { opacity: 0; transform: translateY(-4px); } }
+
+.redis-medidor {
+  position: relative;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+}
+.redis-medidor__barra { height: 100%; background: var(--acento); opacity: 0.35; transition: width 0.3s ease; }
+.redis-medidor span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--fonte-numero);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.redis-contador { font-size: 0.95rem !important; color: var(--texto) !important; }
+.redis-contador b { font-family: var(--fonte-numero); font-size: 1.4rem; color: var(--acento); }
+
+.redis-se-cair {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--borda-forte);
+  font-size: 0.82rem !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .redis-registro__linha:first-child { animation: none; }
+  .redis-medidor__barra { transition: none; }
+}

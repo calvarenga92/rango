@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Subject, catchError, exhaustMap, merge, of, tap, timer } from 'rxjs';
 import { mensagemDoErro } from '../core/mensagens';
 import { PedidosService } from '../core/pedidos.service';
@@ -15,7 +15,7 @@ const INTERVALO_MS = 15_000;
 
 @Component({
   selector: 'app-pedidos',
-  imports: [CurrencyPipe, DatePipe, NovoPedidoComponent],
+  imports: [CurrencyPipe, DatePipe, NovoPedidoComponent, RouterLink],
   templateUrl: './pedidos.component.html',
 })
 export class PedidosComponent {

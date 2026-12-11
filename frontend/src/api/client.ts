@@ -105,3 +105,41 @@ async function chamar<T>(caminho: string, opcoes: Opcoes): Promise<T> {
 
   return dados as T;
 }
+
+export interface RespostaDetalhada<T> {
+  status: number;
+  dados: T | null;
+  cabecalhos: Headers;
+  ms: number;
+}
+
+/**
+ * Como requisitar, mas sem lançar erro em 4xx/5xx e devolvendo status, cabeçalhos e tempo.
+ * Usado na página "Redis ao vivo", que mostra justamente o que a API respondeu e por quê.
+ */
+export async function requisitarDetalhado<T>(caminho: string, opcoes: Opcoes = {}): Promise<RespostaDetalhada<T>> {
+  const { metodo = 'GET', corpo, token, cabecalhos } = opcoes;
+  const inicio = performance.now();
+  try {
+    const resposta = await fetch(`${BASE_URL}${caminho}`, {
+      method: metodo,
+      headers: {
+        ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...cabecalhos,
+      },
+      body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
+    });
+    ultimaResposta = Date.now();
+    marcarLigando(false);
+    const texto = await resposta.text();
+    return {
+      status: resposta.status,
+      dados: texto ? (JSON.parse(texto) as T) : null,
+      cabecalhos: resposta.headers,
+      ms: Math.round(performance.now() - inicio),
+    };
+  } catch {
+    return { status: 0, dados: null, cabecalhos: new Headers(), ms: Math.round(performance.now() - inicio) };
+  }
+}
