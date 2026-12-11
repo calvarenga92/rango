@@ -8,7 +8,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -23,11 +27,15 @@ import org.springframework.stereotype.Component;
  *
  * Depois de uma falha o Redis fica "fora" por alguns segundos (um disjuntor simples):
  * sem isso, cada requisicao pagaria o timeout inteiro enquanto ele estiver caido.
+ *
+ * <p>Ao subir, a conexao e aquecida em segundo plano com algumas tentativas: no plano gratuito
+ * a primeira conexao depois do boot falhava, e a primeira pessoa a abrir o app pegava 30 s sem Redis.
  */
 @Component
 public class RedisSeguro {
 
     private static final Logger log = LoggerFactory.getLogger(RedisSeguro.class);
+    private static final int TENTATIVAS_AO_SUBIR = 6;
 
     private final StringRedisTemplate redis;
     private final long pausaMs;
@@ -47,6 +55,44 @@ public class RedisSeguro {
     }
 
     /** Executa no Redis; se ele nao estiver configurado ou falhar, devolve vazio e a API segue. */
+    /**
+     * Abre a conexao antes de alguem precisar dela. Falha aqui nao abre o disjuntor (ninguem esta
+     * esperando); quando o PING responde, fecha o disjuntor se uma requisicao o abriu nesse meio-tempo.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    void aquecer() {
+        if (redis == null) {
+            return;
+        }
+        Thread.ofVirtual().name("redis-aquecer").start(() -> {
+            for (int tentativa = 1; tentativa <= TENTATIVAS_AO_SUBIR; tentativa++) {
+                try {
+                    redis.execute((RedisCallback<String>) c -> c.ping());
+                    foraAte = 0;
+                    log.info("Redis pronto (tentativa {} de {})", tentativa, TENTATIVAS_AO_SUBIR);
+                    return;
+                } catch (RuntimeException e) {
+                    log.info("Redis ainda nao respondeu (tentativa {} de {}): {}", tentativa, TENTATIVAS_AO_SUBIR, causa(e));
+                    dormir(1000L * tentativa);
+                }
+            }
+            log.warn("Redis nao respondeu ao subir; a API segue e cada uso tenta de novo sozinho");
+        });
+    }
+
+    private static void dormir(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static String causa(RuntimeException e) {
+        Throwable raiz = NestedExceptionUtils.getMostSpecificCause(e);
+        return raiz.getClass().getSimpleName() + ": " + raiz.getMessage();
+    }
+
     public <T> Optional<T> tentar(String operacao, Function<StringRedisTemplate, T> comando) {
         if (!disponivel()) {
             return Optional.empty();
@@ -55,7 +101,7 @@ public class RedisSeguro {
             return Optional.ofNullable(comando.apply(redis));
         } catch (RuntimeException e) {
             foraAte = relogio.millis() + pausaMs;
-            log.warn("Redis falhou em '{}' ({}); seguindo sem ele por {} s", operacao, e.getMessage(), pausaMs / 1000);
+            log.warn("Redis falhou em '{}' ({}); seguindo sem ele por {} s", operacao, causa(e), pausaMs / 1000);
             return Optional.empty();
         }
     }
@@ -69,7 +115,7 @@ public class RedisSeguro {
             return comando.apply(redis);
         } catch (RuntimeException e) {
             foraAte = relogio.millis() + pausaMs;
-            log.warn("Redis falhou em '{}' ({}); recurso indisponivel por {} s", operacao, e.getMessage(), pausaMs / 1000);
+            log.warn("Redis falhou em '{}' ({}); recurso indisponivel por {} s", operacao, causa(e), pausaMs / 1000);
             throw new RedisIndisponivelException();
         }
     }
