@@ -3,6 +3,7 @@ package com.rango.rastreador.redis;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,6 +49,7 @@ class RedisForaIT {
 
         mockMvc.perform(get("/api/pedidos/" + id).header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
+                .andExpect(header().string("X-Cache", "BYPASS"))
                 .andExpect(jsonPath("$.status").value("RECEBIDO"));
 
         mockMvc.perform(patch("/api/pedidos/" + id + "/status")
@@ -67,6 +69,8 @@ class RedisForaIT {
         mockMvc.perform(post("/api/pedidos/" + id + "/reserva").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.codigo").value("SERVICO_INDISPONIVEL"));
+        mockMvc.perform(get("/api/pedidos/" + id + "/reserva").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isServiceUnavailable());
 
         mockMvc.perform(get("/api/saude"))
                 .andExpect(jsonPath("$.redis").value("fora"));

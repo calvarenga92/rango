@@ -38,13 +38,24 @@ public class PedidoService {
 
     /** Cache-aside: Redis primeiro; faltou, vai ao banco e guarda por 60 s. */
     public PedidoResponse buscarPorId(Long id) {
-        return cache.buscar(id).orElseGet(() -> {
-            PedidoResponse pedido = pedidoRepository.buscarPorIdComItens(id)
-                    .map(PedidoResponse::de)
-                    .orElseThrow(() -> new PedidoNaoEncontradoException(id));
-            cache.guardar(pedido);
-            return pedido;
-        });
+        return ler(id).pedido();
+    }
+
+    /**
+     * Le o pedido dizendo de onde ele veio: HIT (Redis), MISS (banco, e agora guardado no Redis)
+     * ou BYPASS (Redis fora ou desligado: banco, sem cache). Vai no cabecalho X-Cache.
+     */
+    public LeituraPedido ler(Long id) {
+        boolean comCache = cache.disponivel();
+        return cache.buscar(id)
+                .map(p -> new LeituraPedido(p, LeituraPedido.Origem.HIT))
+                .orElseGet(() -> {
+                    PedidoResponse pedido = pedidoRepository.buscarPorIdComItens(id)
+                            .map(PedidoResponse::de)
+                            .orElseThrow(() -> new PedidoNaoEncontradoException(id));
+                    cache.guardar(pedido);
+                    return new LeituraPedido(pedido, comCache ? LeituraPedido.Origem.MISS : LeituraPedido.Origem.BYPASS);
+                });
     }
 
     @Transactional

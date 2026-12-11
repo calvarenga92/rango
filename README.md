@@ -88,9 +88,10 @@ Todas as rotas abaixo de `/api/pedidos` exigem o header `Authorization: Bearer <
 | POST | `/api/auth/login` | Autentica e devolve token |
 | POST | `/api/pedidos` | Cria pedido com itens |
 | GET | `/api/pedidos` | Lista pedidos |
-| GET | `/api/pedidos/{id}` | Busca pedido por id |
+| GET | `/api/pedidos/{id}` | Busca pedido por id (cabeçalho `X-Cache`: `HIT`, `MISS` ou `BYPASS`) |
 | PATCH | `/api/pedidos/{id}/status` | Atualiza o status do pedido (409 `PEDIDO_RESERVADO` se outra pessoa reservou) |
 | POST | `/api/pedidos/{id}/reserva` | Reserva o pedido por 2 min para quem chamou (renova se já for dele) |
+| GET | `/api/pedidos/{id}/reserva` | Estado da reserva lido do Redis: de quem é e quantos segundos faltam |
 | DELETE | `/api/pedidos/{id}/reserva` | Libera a reserva (só o dono) |
 
 `POST /api/pedidos` aceita o header opcional `Idempotency-Key`: reenviar com a mesma chave devolve o mesmo pedido (`Idempotency-Replayed: true`) em vez de criar outro.
@@ -166,6 +167,8 @@ O `jdbc.batch_size` agrupa INSERTs em lote. Com `IDENTITY` o Hibernate não cons
 
 ### Redis: cache, limite, idempotência e reserva com prazo
 
+**Para ver funcionando:** a página **Redis ao vivo** (botão no topo do quadro, ou `/#redis` no React e `/redis` no Angular) tem um botão para cada uso, chamando a API de verdade, e mostra o que o Redis respondeu: `HIT`/`MISS`, o limite descendo, o reenvio devolvendo o mesmo pedido e a reserva com o TTL contando.
+
 O Redis é acelerador e proteção, não fonte da verdade: o pedido mora no banco. Por isso a regra é **Redis fora não derruba a API**. Tudo passa por `RedisSeguro`: timeout de 300 ms e, depois de uma falha, 30 s sem tentar (um disjuntor simples, para não pagar o timeout em toda requisição). Sem `REDIS_URL` a API sobe igual, sem esses quatro recursos.
 
 | uso | como | Redis fora |
@@ -177,7 +180,7 @@ O Redis é acelerador e proteção, não fonte da verdade: o pedido mora no banc
 
 O IP do anônimo é o **último** do `X-Forwarded-For`: o proxy do Render acrescenta o IP real no fim, e o começo do cabeçalho pode ser forjado pelo cliente. Os dois fronts mandam a `Idempotency-Key` no novo pedido: o mesmo conteúdo reenviado leva a mesma chave.
 
-Testes: `RedisIT` e `RedisLimiteIT` sobem um Redis 7 de verdade (Testcontainers) e a esteira falha se forem pulados; `RedisForaIT` aponta para uma porta sem Redis e prova que a API segue funcionando; `RedisSeguroTest` cobre o disjuntor. Em produção, o Redis é um Key Value gratuito do Render na rede interna (`render.yaml`).
+Testes: `RedisIT` e `RedisLimiteIT` sobem um Redis 7 de verdade (Testcontainers) e a esteira falha se forem pulados; `RedisForaIT` aponta para uma porta sem Redis e prova que a API segue funcionando; `RedisSeguroTest` cobre o disjuntor. Em produção, o Redis é um Key Value gratuito do Render na rede interna (`render.yaml`). Abrir a conexão tem prazo maior (3 s) que o de cada comando (300 ms): ela abre uma vez só, e no plano gratuito a primeira depois do boot passava de 300 ms.
 
 ### Esteira no GitHub Actions
 

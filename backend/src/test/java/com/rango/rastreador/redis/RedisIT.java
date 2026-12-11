@@ -85,8 +85,10 @@ class RedisIT {
         long acertos = cache.acertos();
         long faltas = cache.faltas();
 
-        mockMvc.perform(get("/api/pedidos/" + id).header(HttpHeaders.AUTHORIZATION, token)).andExpect(status().isOk());
-        mockMvc.perform(get("/api/pedidos/" + id).header(HttpHeaders.AUTHORIZATION, token)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/pedidos/" + id).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(header().string("X-Cache", "MISS"));
+        mockMvc.perform(get("/api/pedidos/" + id).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(header().string("X-Cache", "HIT"));
         assertThat(cache.faltas() - faltas).isEqualTo(1);
         assertThat(cache.acertos() - acertos).isEqualTo(1);
 
@@ -163,6 +165,13 @@ class RedisIT {
         mockMvc.perform(post("/api/pedidos/" + id + "/reserva").header(HttpHeaders.AUTHORIZATION, outro))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codigo").value("PEDIDO_RESERVADO"));
+        mockMvc.perform(get("/api/pedidos/" + id + "/reserva").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.reservado").value(true))
+                .andExpect(jsonPath("$.suaReserva").value(true))
+                .andExpect(jsonPath("$.segundosRestantes").value(org.hamcrest.Matchers.greaterThan(0)));
+        mockMvc.perform(get("/api/pedidos/" + id + "/reserva").header(HttpHeaders.AUTHORIZATION, outro))
+                .andExpect(jsonPath("$.reservado").value(true))
+                .andExpect(jsonPath("$.suaReserva").value(false));
         mudarStatus(outro, id, "EM_PREPARO", 409);
         mockMvc.perform(delete("/api/pedidos/" + id + "/reserva").header(HttpHeaders.AUTHORIZATION, outro))
                 .andExpect(status().isConflict());
@@ -198,6 +207,8 @@ class RedisIT {
 
         Thread.sleep(2_300); // TTL de teste: 2 s
 
+        mockMvc.perform(get("/api/pedidos/" + id + "/reserva").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.reservado").value(false));
         mudarStatus(outro, id, "EM_PREPARO", 200);
     }
 

@@ -34,6 +34,11 @@ public class PedidoCache {
         this.ttl = Duration.ofSeconds(ttlSegundos);
     }
 
+    /** O Redis esta de pe agora (sem Redis configurado ou com o disjuntor aberto: nao). */
+    boolean disponivel() {
+        return redis.disponivel();
+    }
+
     Optional<PedidoResponse> buscar(Long id) {
         if (!redis.disponivel()) {
             return Optional.empty();

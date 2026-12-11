@@ -39,6 +39,13 @@ public class ReservaPedidoService {
             """, List.class);
 
     /** 1 = reservado por outra pessoa (com o que falta do prazo); 0 = livre ou meu. */
+    // Dono e tempo restante lidos juntos: entre um GET e um PTTL separados a chave pode expirar
+    private static final DefaultRedisScript<List> CONSULTAR = new DefaultRedisScript<>("""
+            local dono = redis.call('GET', KEYS[1])
+            if not dono then return {0, '', 0} end
+            return {1, dono, redis.call('PTTL', KEYS[1])}
+            """, List.class);
+
     private static final DefaultRedisScript<List> RESERVADO_POR_OUTRO = new DefaultRedisScript<>("""
             local dono = redis.call('GET', KEYS[1])
             if dono and dono ~= ARGV[1] then return {1, redis.call('PTTL', KEYS[1])} end
@@ -74,6 +81,19 @@ public class ReservaPedidoService {
             throw reservadoPorOutro(id, r);
         }
         return new ReservaResponse(id, Instant.now(relogio).plus(ttl));
+    }
+
+    /** Estado da reserva para a tela: de quem e, e quantos segundos o TTL ainda da. Redis fora → 503. */
+    public ReservaEstado consultar(Long id, String usuario) {
+        if (!pedidoRepository.existsById(id)) {
+            throw new PedidoNaoEncontradoException(id);
+        }
+        List<?> r = redis.exigir("reserva:consultar", t -> t.execute(CONSULTAR, List.of(chave(id))));
+        if (((Number) r.get(0)).longValue() == 0) {
+            return new ReservaEstado(id, false, false, 0);
+        }
+        return new ReservaEstado(id, true, usuario.equals(String.valueOf(r.get(1))),
+                segundos(((Number) r.get(2)).longValue()));
     }
 
     /** Libera a reserva se for do usuario. Reserva de outra pessoa → 409. */

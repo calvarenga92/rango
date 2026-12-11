@@ -48,9 +48,11 @@ public class PedidoController {
         return ResponseEntity.ok(pedidoService.listar());
     }
 
+    /** X-Cache: HIT (veio do Redis), MISS (veio do banco e foi guardado) ou BYPASS (Redis fora). */
     @GetMapping("/{id}")
     public ResponseEntity<PedidoResponse> buscarPorId(@PathVariable Long id) {
-        return ResponseEntity.ok(pedidoService.buscarPorId(id));
+        LeituraPedido leitura = pedidoService.ler(id);
+        return ResponseEntity.ok().header("X-Cache", leitura.origem().name()).body(leitura.pedido());
     }
 
     @PatchMapping("/{id}/status")
@@ -65,6 +67,11 @@ public class PedidoController {
     @PostMapping("/{id}/reserva")
     public ResponseEntity<ReservaResponse> reservar(@PathVariable Long id, Authentication autenticacao) {
         return ResponseEntity.ok(reservas.reservar(id, autenticacao.getName()));
+    }
+
+    @GetMapping("/{id}/reserva")
+    public ResponseEntity<ReservaEstado> consultarReserva(@PathVariable Long id, Authentication autenticacao) {
+        return ResponseEntity.ok(reservas.consultar(id, autenticacao.getName()));
     }
 
     @DeleteMapping("/{id}/reserva")
