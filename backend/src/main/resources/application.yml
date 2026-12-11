@@ -36,6 +36,8 @@ app:
     url: ${REDIS_URL:}
     # Redis lento ou fora nao pode segurar a requisicao: 300 ms e a API segue sem ele.
     timeout-ms: 300
+    # Abrir a conexao e raro (uma vez, reaproveitada) e lento no plano gratuito: prazo maior.
+    conexao-timeout-ms: 3000
     # Depois de uma falha, 30 s sem tentar (nao paga o timeout em toda requisicao).
     pausa-apos-falha-segundos: 30
   cache:

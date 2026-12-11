@@ -15,7 +15,9 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 
 /**
  * Conexao com o Redis so quando {@code app.redis.url} (REDIS_URL) existe.
- * Timeout curto de comando e de conexao: Redis lento nao pode virar API lenta.
+ * Timeout curto de comando: Redis lento nao pode virar API lenta. A conexao tem prazo
+ * maior porque abre uma vez so e e reaproveitada: no plano gratuito, a primeira conexao
+ * depois do boot passava de 300 ms e deixava a API 30 s sem Redis a cada despertar.
  */
 @Configuration
 class RedisConfig {
@@ -23,7 +25,8 @@ class RedisConfig {
     @Bean
     @ConditionalOnExpression("!'${app.redis.url:}'.isBlank()")
     LettuceConnectionFactory redisConnectionFactory(@Value("${app.redis.url}") String url,
-                                                    @Value("${app.redis.timeout-ms:300}") long timeoutMs) {
+                                                    @Value("${app.redis.timeout-ms:300}") long timeoutMs,
+                                                    @Value("${app.redis.conexao-timeout-ms:3000}") long conexaoMs) {
         RedisURI uri = RedisURI.create(url);
         RedisStandaloneConfiguration servidor = new RedisStandaloneConfiguration(uri.getHost(), uri.getPort());
         servidor.setDatabase(uri.getDatabase());
@@ -38,7 +41,7 @@ class RedisConfig {
         LettuceClientConfiguration.LettuceClientConfigurationBuilder cliente = LettuceClientConfiguration.builder()
                 .commandTimeout(timeout)
                 .clientOptions(ClientOptions.builder()
-                        .socketOptions(SocketOptions.builder().connectTimeout(timeout).build())
+                        .socketOptions(SocketOptions.builder().connectTimeout(Duration.ofMillis(conexaoMs)).build())
                         .build());
         if (uri.isSsl()) {
             cliente.useSsl();
