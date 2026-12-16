@@ -91,6 +91,7 @@ Todas as rotas abaixo de `/api/pedidos` exigem o header `Authorization: Bearer <
 | GET | `/api/pedidos/{id}` | Busca pedido por id (cabeçalho `X-Cache`: `HIT`, `MISS` ou `BYPASS`) |
 | PATCH | `/api/pedidos/{id}/status` | Atualiza o status do pedido (409 `PEDIDO_RESERVADO` se outra pessoa reservou) |
 | POST | `/api/pedidos/{id}/reserva` | Reserva o pedido por 2 min para quem chamou (renova se já for dele) |
+| GET | `/api/pedidos/{id}/notificacoes` | Avisos do pedido, criados pelo consumidor da fila |
 | GET | `/api/pedidos/{id}/reserva` | Estado da reserva lido do Redis: de quem é e quantos segundos faltam |
 | DELETE | `/api/pedidos/{id}/reserva` | Libera a reserva (só o dono) |
 
@@ -181,6 +182,19 @@ O Redis é acelerador e proteção, não fonte da verdade: o pedido mora no banc
 O IP do anônimo é o **último** do `X-Forwarded-For`: o proxy do Render acrescenta o IP real no fim, e o começo do cabeçalho pode ser forjado pelo cliente. Os dois fronts mandam a `Idempotency-Key` no novo pedido: o mesmo conteúdo reenviado leva a mesma chave.
 
 Testes: `RedisIT` e `RedisLimiteIT` sobem um Redis 7 de verdade (Testcontainers) e a esteira falha se forem pulados; `RedisForaIT` aponta para uma porta sem Redis e prova que a API segue funcionando; `RedisSeguroTest` cobre o disjuntor. Em produção, o Redis é um Key Value gratuito do Render na rede interna (`render.yaml`). Abrir a conexão tem prazo maior (3 s) que o de cada comando (300 ms): ela abre uma vez só, e no plano gratuito a primeira depois do boot passava de 300 ms.
+
+### Fila: avisos do pedido com outbox e RabbitMQ
+
+Criar o pedido ou mudar o status gera um aviso ao cliente (`GET /api/pedidos/{id}/notificacoes`), feito por um consumidor da fila e não dentro da requisição.
+
+1. **Outbox:** o evento é gravado na tabela `evento_outbox`, na mesma transação do pedido. Entram os dois ou não entra nenhum.
+2. **Publicador:** a cada 2 s lê os pendentes, em ordem, e só marca como publicado depois que o RabbitMQ confirma. Fila fora → o evento espera no banco e o pedido segue normal.
+3. **Consumidor:** a entrega é pelo menos uma vez, então o mesmo evento pode chegar repetido; a chave única `evento_id` em `notificacao` garante um aviso só.
+4. **Fila de falhas (DLQ):** três tentativas com espera crescente; falhou, a mensagem vai para `pedidos.notificacoes.falhas`, sem travar as outras.
+
+Sem `AMQP_URL` a API sobe igual, sem gerar avisos. `/api/saude` mostra `fila`: `ligada`, `fora` ou `desligada`.
+
+Testes: `FilaIT` sobe um RabbitMQ de verdade (Testcontainers) e derruba o servidor no meio; a esteira falha se for pulado. `FilaForaIT` e `OutboxTransacaoIT` rodam sem Docker.
 
 ### Esteira no GitHub Actions
 

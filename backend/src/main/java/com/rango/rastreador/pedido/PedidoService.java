@@ -1,5 +1,6 @@
 package com.rango.rastreador.pedido;
 
+import com.rango.rastreador.eventos.Outbox;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,11 +13,14 @@ public class PedidoService {
     private final PedidoRepository pedidoRepository;
     private final PedidoCache cache;
     private final ReservaPedidoService reservas;
+    private final Outbox outbox;
 
-    public PedidoService(PedidoRepository pedidoRepository, PedidoCache cache, ReservaPedidoService reservas) {
+    public PedidoService(PedidoRepository pedidoRepository, PedidoCache cache, ReservaPedidoService reservas,
+                         Outbox outbox) {
         this.pedidoRepository = pedidoRepository;
         this.cache = cache;
         this.reservas = reservas;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -26,7 +30,9 @@ public class PedidoService {
         request.itens().forEach(item -> pedido.adicionarItem(
                 new ItemPedido(item.descricao(), item.quantidade(), item.precoUnitario())));
 
-        return PedidoResponse.de(pedidoRepository.save(pedido));
+        PedidoResponse criado = PedidoResponse.de(pedidoRepository.save(pedido));
+        outbox.registrar(criado.id(), criado.status());
+        return criado;
     }
 
     @Transactional(readOnly = true)
@@ -78,6 +84,7 @@ public class PedidoService {
 
         pedido.alterarStatus(novoStatus);
         PedidoResponse atualizado = PedidoResponse.de(pedidoRepository.saveAndFlush(pedido));
+        outbox.registrar(id, atualizado.status());
 
         depoisDoCommit(() -> {
             cache.remover(id);

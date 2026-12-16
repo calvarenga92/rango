@@ -1,9 +1,10 @@
 package com.rango.rastreador.comum;
 
+import com.rango.rastreador.eventos.PublicadorOutbox;
 import com.rango.rastreador.pedido.PedidoCache;
 import com.rango.rastreador.redis.RedisSeguro;
 import java.util.Map;
-
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,10 +18,12 @@ class SaudeController {
 
     private final RedisSeguro redis;
     private final PedidoCache cache;
+    private final PublicadorOutbox publicador;
 
-    SaudeController(RedisSeguro redis, PedidoCache cache) {
+    SaudeController(RedisSeguro redis, PedidoCache cache, ObjectProvider<PublicadorOutbox> publicador) {
         this.redis = redis;
         this.cache = cache;
+        this.publicador = publicador.getIfAvailable();
     }
 
     @GetMapping("/api/saude")
@@ -28,6 +31,7 @@ class SaudeController {
         return Map.of(
                 "status", "ok",
                 "redis", redis.estado(),
+                "fila", publicador == null ? "desligada" : publicador.fora() ? "fora" : "ligada",
                 "cachePedidos", Map.of("acertos", cache.acertos(), "faltas", cache.faltas()));
     }
 }

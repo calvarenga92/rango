@@ -40,6 +40,11 @@ app:
     conexao-timeout-ms: 3000
     # Depois de uma falha, 30 s sem tentar (nao paga o timeout em toda requisicao).
     pausa-apos-falha-segundos: 30
+  fila:
+    # RabbitMQ. Vazio = sem fila: a API funciona igual, so nao gera os avisos do pedido.
+    url: ${AMQP_URL:}
+    # De quanto em quanto tempo os eventos guardados no banco (outbox) sao publicados.
+    intervalo-ms: 2000
   cache:
     # Rastreamento e o caminho quente: o cliente fica atualizando a tela do pedido.
     pedido-ttl-segundos: 60

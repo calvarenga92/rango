@@ -26,19 +26,19 @@ jobs:
           cache: maven
       - name: Testes unitários e de integração
         run: mvn -B verify
-      # Os testes do Redis sobem um Redis de verdade (Testcontainers) e sao pulados sem Docker.
+      # Os testes do Redis e da fila sobem servidores de verdade (Testcontainers) e sao pulados sem Docker.
       # Aqui o runner tem Docker: se algum for pulado, a esteira falha em vez de passar sem testar.
-      - name: Confere que os testes do Redis rodaram (nenhum pulado)
+      - name: Confere que os testes do Redis e da fila rodaram (nenhum pulado)
         if: always()
         run: |
           {
-            echo "### Redis (Testcontainers)"
+            echo "### Redis e RabbitMQ (Testcontainers)"
             echo "| classe | testes | pulados | falhas | erros |"
             echo "|---|---|---|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
           ok=1
-          for classe in RedisIT RedisLimiteIT; do
-            r=target/failsafe-reports/TEST-com.rango.rastreador.redis.$classe.xml
+          for classe in redis.RedisIT redis.RedisLimiteIT eventos.FilaIT; do
+            r=target/failsafe-reports/TEST-com.rango.rastreador.$classe.xml
             test -f "$r" || { echo "relatório do $classe não encontrado"; ok=0; continue; }
             linha=$(grep -o '<testsuite[^>]*>' "$r")
             testes=$(echo "$linha" | grep -o 'tests="[0-9]*"' | grep -o '[0-9]*')
