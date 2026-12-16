@@ -52,11 +52,11 @@ class PedidoOracleIT {
     }
 
     @Test
-    @DisplayName("o Flyway aplica a V1 no Oracle e o Hibernate valida o schema")
+    @DisplayName("o Flyway aplica as migracoes ate a V2 no Oracle e o Hibernate valida o schema")
     void schemaPorMigracao() {
         Integer versao = jdbc.queryForObject(
                 "select max(to_number(\"version\")) from \"flyway_schema_history\" where \"success\" = 1", Integer.class);
-        assertThat(versao).isEqualTo(1);
+        assertThat(versao).isEqualTo(2);
     }
 
     @Test

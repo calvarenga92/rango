@@ -67,7 +67,7 @@ docker compose -f docker-compose.oracle.yml up -d
 mvn spring-boot:run -Dspring-boot.run.profiles=oracle
 ```
 
-No Oracle o schema é criado pela migração Flyway (`db/migration/oracle/V1__cria_tabelas.sql`) e o Hibernate só valida (`ddl-auto: validate`).
+No Oracle o schema é criado pelas migrações Flyway (`db/migration/oracle/`) e o Hibernate só valida (`ddl-auto: validate`).
 
 **Testes:**
 
@@ -156,7 +156,7 @@ A correção foi `saveAndFlush` apenas nesse ponto. Não é algo para espalhar: 
 
 ### Oracle com schema versionado (Flyway) e Hibernate só validando
 
-O perfil `oracle` roda a mesma API no Oracle 23ai. O schema nasce da migração `V1__cria_tabelas.sql`, revisada à mão, e não do `ddl-auto`: toda mudança de banco vira um arquivo versionado, com histórico em `flyway_schema_history`. O Hibernate fica em `validate` e derruba a aplicação na subida se entidade e tabela divergirem.
+O perfil `oracle` roda a mesma API no Oracle 23ai. O schema nasce das migrações em `db/migration/oracle/`, revisadas à mão, e não do `ddl-auto`: toda mudança de banco vira um arquivo versionado, com histórico em `flyway_schema_history`. O Hibernate fica em `validate` e derruba a aplicação na subida se entidade e tabela divergirem.
 
 Pontos que são do Oracle: `IDENTITY` (12c+) para gerar o id, `VARCHAR2(n CHAR)` para contar caracteres e não bytes, `NUMBER(10,2)` para dinheiro, `CHECK` com os status válidos (o banco também protege a regra) e índice explícito em `item_pedido.pedido_id` — o Oracle não indexa chave estrangeira sozinho, e sem ele o `join fetch` da listagem faria full scan.
 
