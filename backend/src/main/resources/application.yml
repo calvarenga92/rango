@@ -45,6 +45,17 @@ app:
     url: ${AMQP_URL:}
     # De quanto em quanto tempo os eventos guardados no banco (outbox) sao publicados.
     intervalo-ms: 2000
+  metricas:
+    # Token de quem coleta /actuator/prometheus. Vazio = rota fechada.
+    token: ${METRICAS_TOKEN:}
+  alerta:
+    # Webhook do Slack ou do Discord. Vazio = o alerta fica so no log e em /api/saude.
+    url: ${ALERTA_URL:}
+    # Avisa com mais de 1% de erro 5xx ou mais de 5% acima da meta (p95 acima dela), em 5 minutos.
+    meta-ms: 500
+    erro-max: 0.01
+    lentas-max: 0.05
+    minimo-requisicoes: 20
   cache:
     # Rastreamento e o caminho quente: o cliente fica atualizando a tela do pedido.
     pedido-ttl-segundos: 60
@@ -62,6 +73,21 @@ app:
   cors:
     # Origens do front autorizadas, separadas por virgula. Em producao vem do ambiente.
     origens: ${CORS_ORIGENS:http://localhost:5173,http://localhost:4200}
+
+# So a rota do Prometheus; o resto do actuator (env, heapdump...) nem existe por HTTP.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      minimum-expected-value:
+        http.server.requests: 5ms
+      maximum-expected-value:
+        http.server.requests: 5s
 
 server:
   port: ${PORT:8080}

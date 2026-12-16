@@ -6,12 +6,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -31,11 +34,14 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final LimiteRequisicoesFilter limiteRequisicoesFilter;
+    private final String tokenMetricas;
 
     public SecurityConfig(JwtAuthFilter jwtAuthFilter, RedisSeguro redis, ObjectMapper json,
                           @Value("${app.limite.autenticado-por-minuto:120}") int limiteAutenticado,
-                          @Value("${app.limite.anonimo-por-minuto:30}") int limiteAnonimo) {
+                          @Value("${app.limite.anonimo-por-minuto:30}") int limiteAnonimo,
+                          @Value("${app.metricas.token:}") String tokenMetricas) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.tokenMetricas = tokenMetricas;
         this.limiteRequisicoesFilter = new LimiteRequisicoesFilter(redis, json, limiteAutenticado, limiteAnonimo);
     }
 
@@ -47,6 +53,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(req -> req
                         .requestMatchers("/api/auth/**", "/api/saude").permitAll()
+                        .requestMatchers("/actuator/**").access((quem, contexto) ->
+                                new AuthorizationDecision(podeLerMetricas(contexto.getRequest())))
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(this::naoAutenticado)
@@ -74,6 +82,13 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    /** Metrica mostra volume e rotas: so com o token proprio. Sem METRICAS_TOKEN a rota fica fechada. */
+    private boolean podeLerMetricas(HttpServletRequest request) {
+        String enviado = request.getHeader(HttpHeaders.AUTHORIZATION);
+        return !tokenMetricas.isBlank() && enviado != null && MessageDigest.isEqual(
+                ("Bearer " + tokenMetricas).getBytes(StandardCharsets.UTF_8), enviado.getBytes(StandardCharsets.UTF_8));
     }
 
     private void naoAutenticado(HttpServletRequest request,

@@ -14,6 +14,8 @@ public interface EventoOutboxRepository extends JpaRepository<EventoOutbox, Long
 
     long countByPublicadoEmIsNull();
 
+    boolean existsByPublicadoEmIsNullAndCriadoEmBefore(Instant limite);
+
     @Transactional
     @Modifying
     @Query("update EventoOutbox e set e.publicadoEm = :quando where e.id = :id")

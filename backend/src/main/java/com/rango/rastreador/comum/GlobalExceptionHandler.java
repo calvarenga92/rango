@@ -12,13 +12,18 @@ import com.rango.rastreador.usuario.EmailJaCadastradoException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -83,6 +88,14 @@ public class GlobalExceptionHandler {
                 .body(ApiError.de("SERVICO_INDISPONIVEL", ex.getMessage()));
     }
 
+    /** So depois de todas as novas tentativas: o banco esta disputado demais agora. */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<ApiError> bancoOcupado(ConcurrencyFailureException ex) {
+        log.warn("banco ocupado mesmo depois de tentar de novo: {}", ex.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header(HttpHeaders.RETRY_AFTER, "1")
+                .body(ApiError.de("SERVICO_OCUPADO", "Muita gente mexendo ao mesmo tempo. Tente de novo."));
+    }
+
     @ExceptionHandler(EmailJaCadastradoException.class)
     public ResponseEntity<ApiError> emailJaCadastrado(EmailJaCadastradoException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -93,6 +106,25 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> credenciaisInvalidas(CredenciaisInvalidasException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ApiError.de("CREDENCIAIS_INVALIDAS", ex.getMessage()));
+    }
+
+    // Os tres abaixo sao erro de quem chamou. Sem eles cairiam no 500 e disparariam o alerta a toa.
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> rotaInexistente(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.de("ROTA_NAO_ENCONTRADA", "Esta rota não existe"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> metodoNaoAceito(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).headers(ex.getHeaders())
+                .body(ApiError.de("METODO_NAO_ACEITO", "Esta rota não aceita " + ex.getMethod()));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> parametroInvalido(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.de("DADOS_INVALIDOS", "Valor inválido para '" + ex.getName() + "'"));
     }
 
     @ExceptionHandler(Exception.class)

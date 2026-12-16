@@ -196,6 +196,26 @@ Sem `AMQP_URL` a API sobe igual, sem gerar avisos. `/api/saude` mostra `fila`: `
 
 Testes: `FilaIT` sobe um RabbitMQ de verdade (Testcontainers) e derruba o servidor no meio; a esteira falha se for pulado. `FilaForaIT` e `OutboxTransacaoIT` rodam sem Docker.
 
+### Métricas, alerta e teste de carga
+
+**Métricas:** `/actuator/prometheus` traz o histograma de tempo por rota, JVM, conexões do banco e o que é do negócio (eventos pendentes na outbox, acertos do cache, Redis disponível). Só abre com o `METRICAS_TOKEN`; sem ele configurado, fica fechada.
+
+**Alerta:** a cada minuto a API olha os últimos 5 e avisa com mais de 1% de erro 5xx, mais de 5% das chamadas acima de 500 ms (o mesmo que p95 acima da meta) ou evento parado na outbox. Avisa uma vez ao começar e uma ao normalizar, no log e, com `ALERTA_URL`, num webhook do Slack ou do Discord. Com menos de 20 chamadas não julga. Limite: a API fora do ar não avisa de si mesma; isso pede um monitor externo em `/api/saude`.
+
+**Carga:** `node carga/carga.mjs` (sem dependências, só contra a própria máquina). 80% rastreiam, 10% listam, 5% criam e 5% mudam o status; 15 s por etapa, cliente e API no mesmo computador, com SQLite e sem Redis:
+
+| usuários | req/s | p50 | p95 | p99 | erro 5xx |
+|---|---|---|---|---|---|
+| 1 | 214 | 4 ms | 10 ms | 17 ms | 0 |
+| 10 | 432 | 7 ms | 107 ms | 172 ms | 0 |
+| 25 | 830 | 22 ms | 87 ms | 172 ms | 0 |
+| 50 | 665 | 65 ms | 156 ms | 239 ms | 0 |
+| 100 | 610 | 157 ms | 279 ms | 366 ms | 0 |
+
+De 25 usuários em diante a vazão para de crescer e só o tempo de resposta sobe: é o limite deste conjunto. São números de um computador local, não do servidor gratuito.
+
+**O que a carga achou:** duas mudanças de status ao mesmo tempo davam 500 (`SQLITE_BUSY`). Agora quem perde a disputa refaz a transação, lê o pedido já atualizado e a regra decide; se nem assim der, a resposta é 503 com `Retry-After`. `PedidoConcorrenciaIT` falhava 10 de 10 antes da correção.
+
 ### Esteira no GitHub Actions
 
 Todo push e pull request na `main` roda `mvn verify` (unitários, integração, Oracle e Redis via Testcontainers) e `lint` + `build` do front. O deploy segue automático: API no Render por imagem Docker, front na Vercel.
@@ -222,7 +242,7 @@ Escolhi `sessionStorage` em vez de `localStorage`: a sessão morre quando a aba 
 
 Testes unitários (`*Test`) rodam no Surefire com `mvn test`: são rápidos e não sobem contexto. Testes de integração (`*IT`) rodam no Failsafe com `mvn verify`: sobem a aplicação inteira e batem na API real, passando pelo filtro JWT.
 
-A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 33 testes no total (mais 3 contra o Oracle), cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
+A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 85 testes no total, incluindo os que sobem Oracle, Redis e RabbitMQ de verdade, cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
 
 ## O que eu faria com mais tempo
 

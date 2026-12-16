@@ -1,6 +1,7 @@
 package com.rango.rastreador.comum;
 
 import com.rango.rastreador.eventos.PublicadorOutbox;
+import com.rango.rastreador.metricas.Alerta;
 import com.rango.rastreador.pedido.PedidoCache;
 import com.rango.rastreador.redis.RedisSeguro;
 import java.util.Map;
@@ -19,11 +20,13 @@ class SaudeController {
     private final RedisSeguro redis;
     private final PedidoCache cache;
     private final PublicadorOutbox publicador;
+    private final Alerta alerta;
 
-    SaudeController(RedisSeguro redis, PedidoCache cache, ObjectProvider<PublicadorOutbox> publicador) {
+    SaudeController(RedisSeguro redis, PedidoCache cache, ObjectProvider<PublicadorOutbox> publicador, Alerta alerta) {
         this.redis = redis;
         this.cache = cache;
         this.publicador = publicador.getIfAvailable();
+        this.alerta = alerta;
     }
 
     @GetMapping("/api/saude")
@@ -32,6 +35,7 @@ class SaudeController {
                 "status", "ok",
                 "redis", redis.estado(),
                 "fila", publicador == null ? "desligada" : publicador.fora() ? "fora" : "ligada",
+                "alertas", alerta.ativos(),
                 "cachePedidos", Map.of("acertos", cache.acertos(), "faltas", cache.faltas()));
     }
 }
