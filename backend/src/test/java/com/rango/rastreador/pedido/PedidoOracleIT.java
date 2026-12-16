@@ -52,15 +52,15 @@ class PedidoOracleIT {
     }
 
     @Test
-    @DisplayName("o Flyway aplica as migracoes ate a V2 no Oracle e o Hibernate valida o schema")
+    @DisplayName("o Flyway aplica as migracoes ate a V3 no Oracle e o Hibernate valida o schema")
     void schemaPorMigracao() {
         Integer versao = jdbc.queryForObject(
                 "select max(to_number(\"version\")) from \"flyway_schema_history\" where \"success\" = 1", Integer.class);
-        assertThat(versao).isEqualTo(2);
+        assertThat(versao).isEqualTo(3);
     }
 
     @Test
-    @DisplayName("cria e lista pedidos no Oracle com 1 query só (sem N+1)")
+    @DisplayName("cria e lista pedidos no Oracle com 2 queries (ids da pagina e itens), sem N+1")
     void criaEListaSemNMaisUm() {
         for (int i = 1; i <= 3; i++) {
             Pedido pedido = new Pedido("Cliente " + i, "Rua " + i);
@@ -71,11 +71,24 @@ class PedidoOracleIT {
         Statistics estatisticas = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         estatisticas.clear();
 
-        List<PedidoResponse> pedidos = pedidoService.listar();
+        List<PedidoResponse> pedidos = pedidoService.listar(List.of(), 0, 20).pedidos();
 
         assertThat(pedidos).hasSize(3);
         assertThat(pedidos.get(0).valorTotal()).isEqualByComparingTo("73.90");
-        assertThat(estatisticas.getPrepareStatementCount()).isEqualTo(1);
+        assertThat(estatisticas.getPrepareStatementCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("no Oracle, gravar por cima de uma versao antiga e recusado")
+    void lockOtimista() {
+        Pedido pedido = new Pedido("Cliente", "Rua");
+        pedido.adicionarItem(new ItemPedido("Pizza", 1, new BigDecimal("10.00")));
+        Pedido lido = pedidoRepository.save(pedido);
+        jdbc.update("update pedido set versao = versao + 1 where id = ?", lido.getId());
+
+        lido.alterarStatus(StatusPedido.CANCELADO);
+        assertThatThrownBy(() -> pedidoRepository.saveAndFlush(lido))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
     }
 
     @Test

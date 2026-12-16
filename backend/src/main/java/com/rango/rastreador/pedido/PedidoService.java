@@ -1,8 +1,14 @@
 package com.rango.rastreador.pedido;
 
 import com.rango.rastreador.eventos.Outbox;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
@@ -13,9 +19,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /**
  * Duas gravacoes ao mesmo tempo podem travar uma a outra (no SQLite, SQLITE_BUSY). Quem perde comeca
  * a transacao de novo: le o pedido ja atualizado e a regra decide, em vez de devolver 500.
+ * Vale tambem para o lock otimista (@Version), que chega aqui como ConcurrencyFailureException.
  */
 @Service
 public class PedidoService {
+
+    /** O id desempata pedidos criados no mesmo instante: sem ele, um pedido poderia repetir ou sumir entre paginas. */
+    private static final Sort MAIS_NOVOS = Sort.by(Sort.Direction.DESC, "criadoEm", "id");
 
     private final PedidoRepository pedidoRepository;
     private final PedidoCache cache;
@@ -44,11 +54,15 @@ public class PedidoService {
         return criado;
     }
 
+    /** Pagina dos mais novos para os mais antigos. Sem status, entram todos. */
     @Transactional(readOnly = true)
-    public List<PedidoResponse> listar() {
-        return pedidoRepository.buscarTodosComItens().stream()
-                .map(PedidoResponse::de)
-                .toList();
+    public PaginaPedidos listar(Collection<StatusPedido> status, int pagina, int tamanho) {
+        Collection<StatusPedido> filtro = status == null || status.isEmpty()
+                ? EnumSet.allOf(StatusPedido.class) : status;
+        Page<Long> ids = pedidoRepository.buscarIds(filtro, PageRequest.of(pagina, tamanho, MAIS_NOVOS));
+        List<PedidoResponse> pedidos = ids.isEmpty() ? List.of()
+                : pedidoRepository.buscarComItens(ids.getContent()).stream().map(PedidoResponse::de).toList();
+        return new PaginaPedidos(pedidos, ids.getTotalElements(), ids.hasNext());
     }
 
     /** Cache-aside: Redis primeiro; faltou, vai ao banco e guarda por 60 s. */
@@ -77,24 +91,31 @@ public class PedidoService {
             backoff = @Backoff(delay = 20, maxDelay = 300, multiplier = 2, random = true))
     @Transactional
     public PedidoResponse atualizarStatus(Long id, StatusPedido novoStatus) {
-        return atualizarStatus(id, novoStatus, null);
+        return atualizarStatus(id, novoStatus, null, null);
     }
 
     /**
      * Muda o status respeitando a reserva: pedido reservado por outra pessoa → 409 PEDIDO_RESERVADO.
      * O cache so e apagado DEPOIS do commit: apagar antes deixaria uma leitura concorrente
      * regravar o status velho no cache enquanto a transacao ainda nao terminou.
+     *
+     * <p>Com If-Match, so muda se o pedido ainda estiver na versao que a pessoa viu; senao, 412.
+     * A conferencia fica dentro da transacao: se alguem gravar entre a leitura e o UPDATE, o @Version
+     * recusa, a transacao recomeca e a conferencia roda de novo, ja com a versao nova.
      */
     @Retryable(retryFor = ConcurrencyFailureException.class, maxAttempts = 8,
             backoff = @Backoff(delay = 20, maxDelay = 300, multiplier = 2, random = true))
     @Transactional
-    public PedidoResponse atualizarStatus(Long id, StatusPedido novoStatus, String usuario) {
+    public PedidoResponse atualizarStatus(Long id, StatusPedido novoStatus, String usuario, String ifMatch) {
         if (usuario != null) {
             reservas.verificarPodeAlterar(id, usuario);
         }
         Pedido pedido = pedidoRepository.buscarPorIdComItens(id)
                 .orElseThrow(() -> new PedidoNaoEncontradoException(id));
 
+        if (ifMatch != null && !confere(ifMatch, pedido)) {
+            throw new VersaoDesatualizadaException(id);
+        }
         pedido.alterarStatus(novoStatus);
         PedidoResponse atualizado = PedidoResponse.de(pedidoRepository.saveAndFlush(pedido));
         outbox.registrar(id, atualizado.status());
@@ -106,6 +127,15 @@ public class PedidoService {
             }
         });
         return atualizado;
+    }
+
+    /**
+     * If-Match aceita "*" (qualquer versao) ou uma lista de ETags separadas por virgula. O W/ na frente e ignorado:
+     * um proxy que comprime a resposta troca "3" por W/"3", e a versao continua sendo a mesma.
+     */
+    private static boolean confere(String ifMatch, Pedido pedido) {
+        String atual = "\"" + pedido.getVersao() + "\"";
+        return Arrays.stream(ifMatch.split(",")).map(e -> e.trim().replaceFirst("^W/", "")).anyMatch(e -> e.equals("*") || e.equals(atual));
     }
 
     private static void depoisDoCommit(Runnable acao) {

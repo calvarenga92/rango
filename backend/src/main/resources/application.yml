@@ -74,6 +74,10 @@ app:
     # Origens do front autorizadas, separadas por virgula. Em producao vem do ambiente.
     origens: ${CORS_ORIGENS:http://localhost:5173,http://localhost:4200}
 
+# Contrato em /v3/api-docs e tela em /swagger-ui.html. Os erros vem de @Erros, nao do handler global.
+springdoc:
+  override-with-generic-response: false
+
 # So a rota do Prometheus; o resto do actuator (env, heapdump...) nem existe por HTTP.
 management:
   endpoints:

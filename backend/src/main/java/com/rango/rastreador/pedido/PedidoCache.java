@@ -19,7 +19,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PedidoCache {
 
-    private static final String PREFIXO = "pedido:";
+    // v2: o pedido ganhou a versao; a chave nova evita ler do cache um JSON antigo, sem ela
+    private static final String PREFIXO = "pedido:v2:";
 
     private final RedisSeguro redis;
     private final ObjectMapper json;

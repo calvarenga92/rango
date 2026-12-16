@@ -80,6 +80,8 @@ Os testes do Oracle (`PedidoOracleIT`) sobem um Oracle num container com Testcon
 
 ## API
 
+Contrato OpenAPI gerado do código: [tela para testar as rotas](https://foody-rastreador-api.onrender.com/swagger-ui.html) e JSON em `/v3/api-docs`.
+
 Todas as rotas abaixo de `/api/pedidos` exigem o header `Authorization: Bearer <token>`.
 
 | Método | Rota | Descrição |
@@ -87,9 +89,9 @@ Todas as rotas abaixo de `/api/pedidos` exigem o header `Authorization: Bearer <
 | POST | `/api/auth/cadastro` | Cria usuário e devolve token |
 | POST | `/api/auth/login` | Autentica e devolve token |
 | POST | `/api/pedidos` | Cria pedido com itens |
-| GET | `/api/pedidos` | Lista pedidos |
-| GET | `/api/pedidos/{id}` | Busca pedido por id (cabeçalho `X-Cache`: `HIT`, `MISS` ou `BYPASS`) |
-| PATCH | `/api/pedidos/{id}/status` | Atualiza o status do pedido (409 `PEDIDO_RESERVADO` se outra pessoa reservou) |
+| GET | `/api/pedidos` | Lista pedidos, dos mais novos para os mais antigos: `status` (um ou mais), `pagina` (começa em 0) e `tamanho` (até 100). Total em `X-Total-Count`, próxima página em `Link` |
+| GET | `/api/pedidos/{id}` | Busca pedido por id (cabeçalho `X-Cache`: `HIT`, `MISS` ou `BYPASS`; `ETag` com a versão) |
+| PATCH | `/api/pedidos/{id}/status` | Atualiza o status do pedido (409 `PEDIDO_RESERVADO` se outra pessoa reservou; com `If-Match`, 412 `VERSAO_DESATUALIZADA` se o pedido mudou) |
 | POST | `/api/pedidos/{id}/reserva` | Reserva o pedido por 2 min para quem chamou (renova se já for dele) |
 | GET | `/api/pedidos/{id}/notificacoes` | Avisos do pedido, criados pelo consumidor da fila |
 | GET | `/api/pedidos/{id}/reserva` | Estado da reserva lido do Redis: de quem é e quantos segundos faltam |
@@ -164,7 +166,19 @@ O `jdbc.batch_size` agrupa INSERTs em lote. Com `IDENTITY` o Hibernate não cons
 
 ### N+1 coberto por teste
 
-`PedidoConsultasIT` (e o equivalente no Oracle) liga as estatísticas do Hibernate e afirma que listar 5 pedidos com itens executa **1** query. Se alguém trocar o `join fetch` por um `findAll()`, o teste quebra antes de chegar em produção.
+`PedidoConsultasIT` (e o equivalente no Oracle) liga as estatísticas do Hibernate e conta as queries da listagem: são no máximo **3**, seja qual for o número de pedidos (ids da página, total e pedidos com itens). Se alguém trocar o `join fetch` por um `findAll()`, o teste quebra antes de chegar em produção.
+
+### Paginação em duas consultas
+
+Paginar direto a consulta com `join fetch` dos itens é uma armadilha: cada item é uma linha, o limite do banco cortaria pedidos no meio, então o Hibernate traz **tudo** e corta na memória. Aqui a primeira consulta pega só os ids da página e a segunda traz esses pedidos com os itens. A ordem é por data e depois por id: sem o desempate, dois pedidos do mesmo instante poderiam repetir ou sumir entre páginas.
+
+O corpo continua sendo uma lista, e o total e a próxima página vão em cabeçalho. Sem parâmetros vêm os 100 mais novos. No quadro, os pedidos em andamento vêm todos, seguindo as páginas, porque um pedido antigo não pode sumir da cozinha; os finalizados vêm de 20 em 20, com "Ver mais".
+
+### Duas pessoas no mesmo pedido
+
+A coluna `versao` (`@Version`) faz o `UPDATE` conferir a versão lida. Sozinha, ela só protege duas gravações no mesmo instante. O caso comum é outro: a tela aberta há um minuto, e alguém já mudou o pedido. Por isso os fronts mandam no `If-Match` a versão que estavam mostrando; se ela ficou velha, a API responde 412 `VERSAO_DESATUALIZADA`, não grava nada, e a tela recarrega o quadro. Sem `If-Match`, vale só a regra de transição.
+
+A reserva no Redis evita o conflito avisando antes; a versão garante no banco, mesmo com o Redis fora.
 
 ### Redis: cache, limite, idempotência e reserva com prazo
 
@@ -242,12 +256,12 @@ Escolhi `sessionStorage` em vez de `localStorage`: a sessão morre quando a aba 
 
 Testes unitários (`*Test`) rodam no Surefire com `mvn test`: são rápidos e não sobem contexto. Testes de integração (`*IT`) rodam no Failsafe com `mvn verify`: sobem a aplicação inteira e batem na API real, passando pelo filtro JWT.
 
-A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 85 testes no total, incluindo os que sobem Oracle, Redis e RabbitMQ de verdade, cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
+A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 99 testes no total, incluindo os que sobem Oracle, Redis e RabbitMQ de verdade, cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
 
 ## O que eu faria com mais tempo
 
 - **Flyway também no SQLite de produção.** No Oracle o schema já é versionado; o deploy gratuito ainda usa SQLite com `ddl-auto: update`.
 - **Refresh token.** Hoje o token expira em 2 horas e o usuário precisa entrar de novo. O front já trata o 401 como sessão expirada, então o encaixe existe.
-- **Paginação na listagem.** `GET /api/pedidos` devolve tudo. Com volume real isso não se sustenta.
+- **Paginação por cursor.** Por número de página, o banco ainda percorre as anteriores; com milhões de pedidos, continuar a partir do último visto é mais barato.
 - **Testes de componente no front** com React Testing Library, cobrindo os quatro estados e o rollback da atualização otimista.
 - **Docker Compose** para subir backend e frontend com um comando.

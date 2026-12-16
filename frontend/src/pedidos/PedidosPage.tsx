@@ -17,10 +17,11 @@ import { usePedidos } from './usePedidos';
 
 export function PedidosPage() {
   const { sair } = useAuth();
-  const { pedidos, situacao, erro, carregar, criar, alterarStatus } = usePedidos();
+  const { pedidos, finalizados, verMaisFinalizados, situacao, erro, carregar, criar, alterarStatus } = usePedidos();
   const agora = useAgora();
 
   const [erroAcao, setErroAcao] = useState<string | null>(null);
+  const [buscandoMais, setBuscandoMais] = useState(false);
   const [novoAberto, setNovoAberto] = useState(false);
   // No celular o quadro vira uma fila filtrada por status; no desktop todas as colunas aparecem.
   const [colunaAtiva, setColunaAtiva] = useState<IdColuna>('RECEBIDO');
@@ -33,6 +34,18 @@ export function PedidosPage() {
       await alterarStatus(id, status);
     } catch (causa) {
       setErroAcao(mensagemDoErro(causa));
+    }
+  }
+
+  async function verMais() {
+    setErroAcao(null);
+    setBuscandoMais(true);
+    try {
+      await verMaisFinalizados();
+    } catch (causa) {
+      setErroAcao(mensagemDoErro(causa));
+    } finally {
+      setBuscandoMais(false);
     }
   }
 
@@ -52,7 +65,9 @@ export function PedidosPage() {
   );
 
   const emAndamento = pedidos.filter((p) => !STATUS_FINAIS.includes(p.status)).length;
-  const finalizados = pedidos.length - emAndamento;
+  // Finalizados vem em paginas: o numero da coluna e o total da API, nao o que ja foi carregado.
+  const contar = (coluna: { id: IdColuna; pedidos: unknown[] }) =>
+    coluna.id === 'FINALIZADOS' ? finalizados.total : coluna.pedidos.length;
 
   const sessaoExpirada = erro instanceof ErroApi && erro.status === 401;
   const semConexao = erro instanceof ErroApi && erro.codigo === 'SEM_CONEXAO';
@@ -93,7 +108,7 @@ export function PedidosPage() {
               </div>
               <div>
                 <dt>finalizados</dt>
-                <dd>{finalizados}</dd>
+                <dd>{finalizados.total}</dd>
               </div>
             </dl>
           )}
@@ -164,7 +179,7 @@ export function PedidosPage() {
                 >
                   <Icone nome={ICONE_COLUNA[coluna.id]} tamanho={14} />
                   {coluna.titulo}
-                  <span className="chip__contagem">{coluna.pedidos.length}</span>
+                  <span className="chip__contagem">{contar(coluna)}</span>
                 </button>
               ))}
             </div>
@@ -184,7 +199,7 @@ export function PedidosPage() {
                     </span>
                       {coluna.titulo}
                     </h2>
-                    <span className="contagem">{coluna.pedidos.length}</span>
+                    <span className="contagem">{contar(coluna)}</span>
                   </div>
 
                   {coluna.pedidos.length === 0 ? (
@@ -198,6 +213,16 @@ export function PedidosPage() {
                         aoAlterarStatus={tentarAlterarStatus}
                       />
                     ))
+                  )}
+                  {coluna.id === 'FINALIZADOS' && finalizados.temMais && (
+                    <button
+                      type="button"
+                      className="botao botao--secundario botao--bloco"
+                      disabled={buscandoMais}
+                      onClick={() => void verMais()}
+                    >
+                      {buscandoMais ? 'Carregando…' : 'Ver mais'}
+                    </button>
                   )}
                 </section>
               ))}

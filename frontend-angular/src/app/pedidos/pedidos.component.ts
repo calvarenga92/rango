@@ -30,6 +30,9 @@ export class PedidosComponent {
   readonly aviso = signal<string | null>(null);
   readonly mudando = signal<number | null>(null);
   readonly formAberto = signal(false);
+  readonly totalFinalizados = signal(0);
+  readonly temMaisFinalizados = signal(false);
+  private paginasFinalizados = 1;
 
   readonly colunas = computed(() =>
     COLUNAS.map((coluna) => ({
@@ -49,9 +52,11 @@ export class PedidosComponent {
     merge(timer(0, INTERVALO_MS), this.recarregar$)
       .pipe(
         exhaustMap(() =>
-          this.api.listar().pipe(
-            tap((lista) => {
-              this.pedidos.set(lista);
+          this.api.quadro(this.paginasFinalizados).pipe(
+            tap((quadro) => {
+              this.pedidos.set(quadro.pedidos);
+              this.totalFinalizados.set(quadro.totalFinalizados);
+              this.temMaisFinalizados.set(quadro.temMaisFinalizados);
               this.erro.set(null);
             }),
             catchError((e) => {
@@ -70,16 +75,22 @@ export class PedidosComponent {
     this.recarregar$.next();
   }
 
+  verMaisFinalizados(): void {
+    this.paginasFinalizados += 1;
+    this.recarregar();
+  }
+
   mudarStatus(pedido: Pedido, status: StatusPedido): void {
     this.mudando.set(pedido.id);
     this.aviso.set(null);
-    this.api.mudarStatus(pedido.id, status).subscribe({
+    this.api.mudarStatus(pedido, status).subscribe({
       next: (atualizado) => {
         this.pedidos.update((lista) => lista.map((p) => (p.id === atualizado.id ? atualizado : p)));
+        if (status === 'ENTREGUE' || status === 'CANCELADO') this.totalFinalizados.update((n) => n + 1);
         this.mudando.set(null);
       },
       error: (e) => {
-        // ex.: TRANSICAO_INVALIDA porque outra pessoa já mudou o pedido → mostra e recarrega
+        // ex.: VERSAO_DESATUALIZADA porque outra pessoa já mudou o pedido → mostra e recarrega
         this.aviso.set(mensagemDoErro(e));
         this.mudando.set(null);
         this.recarregar();

@@ -6,6 +6,8 @@ const POR_CODIGO: Record<string, string> = {
   EMAIL_JA_CADASTRADO: 'Já existe uma conta com esse e-mail.',
   DADOS_INVALIDOS: 'Confira os campos informados.',
   TRANSICAO_INVALIDA: 'Esse pedido não pode ir para esse status.',
+  VERSAO_DESATUALIZADA: 'Esse pedido mudou enquanto você olhava. O quadro foi atualizado: confira e tente de novo.',
+  SERVICO_OCUPADO: 'Muita gente mexendo ao mesmo tempo. Tente de novo em instantes.',
   PEDIDO_NAO_ENCONTRADO: 'Pedido não encontrado.',
   NAO_AUTENTICADO: 'Sua sessão expirou. Entre novamente.',
   LIMITE_REQUISICOES: 'Muitas ações em pouco tempo. Aguarde alguns segundos e tente de novo.',

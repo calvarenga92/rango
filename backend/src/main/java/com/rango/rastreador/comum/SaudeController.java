@@ -4,6 +4,9 @@ import com.rango.rastreador.eventos.PublicadorOutbox;
 import com.rango.rastreador.metricas.Alerta;
 import com.rango.rastreador.pedido.PedidoCache;
 import com.rango.rastreador.redis.RedisSeguro;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
  * autenticacao e sem tocar no banco nem no Redis, so para dizer que a aplicacao subiu.
  * O estado do Redis vem do disjuntor (sem chamada de rede) e o cache mostra acertos e faltas.
  */
+@Tag(name = "Saúde")
+@SecurityRequirements
 @RestController
 class SaudeController {
 
@@ -29,6 +34,7 @@ class SaudeController {
         this.alerta = alerta;
     }
 
+    @Operation(summary = "Diz se a API está de pé e como estão Redis, fila e alertas")
     @GetMapping("/api/saude")
     Map<String, Object> saude() {
         return Map.of(

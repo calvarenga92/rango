@@ -15,7 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * Garante que a listagem não cai no problema N+1: com N pedidos, cada um com itens,
- * o Hibernate tem que fazer UMA query só (o join fetch traz pedido + itens juntos).
+ * são sempre no máximo 3 queries: os ids da página, o total e os pedidos com itens (join fetch).
  * Se alguém trocar a query por um findAll() simples, este teste quebra.
  */
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
@@ -46,13 +46,25 @@ class PedidoConsultasIT {
     }
 
     @Test
-    @DisplayName("listar 5 pedidos com itens faz 1 query só (sem N+1)")
+    @DisplayName("listar 5 pedidos com itens faz 2 queries (ids e itens), sem N+1")
     void listarSemNMaisUm() {
-        List<PedidoResponse> pedidos = pedidoService.listar();
+        List<PedidoResponse> pedidos = pedidoService.listar(List.of(), 0, 20).pedidos();
 
         assertThat(pedidos).hasSize(5);
         assertThat(pedidos).allSatisfy(p -> assertThat(p.itens()).hasSize(2));
-        assertThat(estatisticas.getPrepareStatementCount()).isEqualTo(1);
+        assertThat(estatisticas.getPrepareStatementCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("a pagina e cortada no banco: so os pedidos pedidos sao carregados")
+    void paginaCortadaNoBanco() {
+        PaginaPedidos pagina = pedidoService.listar(List.of(), 0, 2);
+
+        assertThat(pagina.pedidos()).hasSize(2).allSatisfy(p -> assertThat(p.itens()).hasSize(2));
+        assertThat(pagina.total()).isEqualTo(5);
+        assertThat(pagina.temProxima()).isTrue();
+        assertThat(estatisticas.getPrepareStatementCount()).isEqualTo(3);
+        assertThat(estatisticas.getEntityLoadCount()).isEqualTo(6); // 2 pedidos + 4 itens
     }
 
     @Test

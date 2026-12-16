@@ -58,7 +58,10 @@ public class LimiteRequisicoesFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return "OPTIONS".equalsIgnoreCase(request.getMethod()) || "/api/saude".equals(request.getRequestURI());
+        String rota = request.getRequestURI();
+        return "OPTIONS".equalsIgnoreCase(request.getMethod()) || "/api/saude".equals(rota)
+                // a tela da documentacao baixa varios arquivos e gastaria o limite de quem ainda vai fazer login
+                || rota.startsWith("/swagger-ui") || rota.startsWith("/v3/api-docs");
     }
 
     @Override

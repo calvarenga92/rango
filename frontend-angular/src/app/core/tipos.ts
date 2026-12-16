@@ -21,6 +21,8 @@ export interface Pedido {
   valorTotal: number;
   criadoEm: string;
   atualizadoEm: string;
+  /** Volta no If-Match ao mudar o status: se o pedido mudou desde a leitura, a API recusa (412). */
+  versao: number;
 }
 
 export interface NovoItem {

@@ -14,7 +14,13 @@ public record PedidoResponse(
         List<ItemPedidoResponse> itens,
         BigDecimal valorTotal,
         Instant criadoEm,
-        Instant atualizadoEm) {
+        Instant atualizadoEm,
+        Long versao) {
+
+    /** Versao no formato do cabecalho ETag (entre aspas), que volta no If-Match. */
+    String etag() {
+        return "\"" + versao + "\"";
+    }
 
     static PedidoResponse de(Pedido pedido) {
         return new PedidoResponse(
@@ -26,6 +32,7 @@ public record PedidoResponse(
                 pedido.getItens().stream().map(ItemPedidoResponse::de).toList(),
                 pedido.getValorTotal(),
                 pedido.getCriadoEm(),
-                pedido.getAtualizadoEm());
+                pedido.getAtualizadoEm(),
+                pedido.getVersao());
     }
 }

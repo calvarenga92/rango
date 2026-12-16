@@ -7,11 +7,13 @@ import com.rango.rastreador.pedido.PedidoReservadoException;
 import com.rango.rastreador.pedido.RequisicaoEmAndamentoException;
 import com.rango.rastreador.redis.RedisIndisponivelException;
 import com.rango.rastreador.pedido.TransicaoInvalidaException;
+import com.rango.rastreador.pedido.VersaoDesatualizadaException;
 import com.rango.rastreador.usuario.CredenciaisInvalidasException;
 import com.rango.rastreador.usuario.EmailJaCadastradoException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -36,6 +39,14 @@ public class GlobalExceptionHandler {
                 .map(FieldError::getDefaultMessage)
                 .toList();
 
+        return ResponseEntity.badRequest()
+                .body(ApiError.de("DADOS_INVALIDOS", "Verifique os campos informados", detalhes));
+    }
+
+    /** @Min e @Max nos parametros da rota (ex.: tamanho da pagina). */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiError> parametrosInvalidos(HandlerMethodValidationException ex) {
+        List<String> detalhes = ex.getAllErrors().stream().map(MessageSourceResolvable::getDefaultMessage).toList();
         return ResponseEntity.badRequest()
                 .body(ApiError.de("DADOS_INVALIDOS", "Verifique os campos informados", detalhes));
     }
@@ -56,6 +67,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> transicaoInvalida(TransicaoInvalidaException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiError.de("TRANSICAO_INVALIDA", ex.getMessage()));
+    }
+
+    @ExceptionHandler(VersaoDesatualizadaException.class)
+    public ResponseEntity<ApiError> versaoDesatualizada(VersaoDesatualizadaException ex) {
+        return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+                .body(ApiError.de("VERSAO_DESATUALIZADA", ex.getMessage()));
     }
 
     @ExceptionHandler(ChaveIdempotenciaInvalidaException.class)

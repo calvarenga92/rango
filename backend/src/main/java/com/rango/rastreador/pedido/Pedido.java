@@ -12,10 +12,12 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "pedido")
@@ -43,6 +45,16 @@ public class Pedido {
 
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
+
+    /**
+     * Lock otimista: o UPDATE leva "where versao = ?". Se outra transacao gravou depois da leitura,
+     * nenhuma linha muda e o Hibernate recusa, em vez de uma mudanca apagar a outra em silencio.
+     * O default 0 e para os pedidos que ja existiam antes da coluna.
+     */
+    @Version
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private Long versao;
 
     protected Pedido() {
     }
@@ -107,5 +119,9 @@ public class Pedido {
 
     public Instant getAtualizadoEm() {
         return atualizadoEm;
+    }
+
+    public Long getVersao() {
+        return versao;
     }
 }

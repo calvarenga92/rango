@@ -12,7 +12,8 @@ No ar: https://rango-angular.vercel.app (deploy pela CLI da Vercel: `npx vercel 
 - **Guards funcionais**: quem não tem token não entra no quadro; quem tem não vê o login.
 - **Formulários reativos** tipados com `FormArray` para os itens do pedido e prévia do total (o valor que vale é o que o backend devolve).
 - **O texto de erro sai do `codigo`, nunca da mensagem do servidor** (`core/mensagens.ts`), igual ao front em React.
-- As regras de transição de status são do backend: o card só mostra os botões de `transicoesDisponiveis`; um `TRANSICAO_INVALIDA` (409) vira aviso e o quadro recarrega.
+- As regras de transição de status são do backend: o card só mostra os botões de `transicoesDisponiveis`; um `TRANSICAO_INVALIDA` (409) ou `VERSAO_DESATUALIZADA` (412, outra pessoa mudou antes) vira aviso e o quadro recarrega.
+- **Paginação**: `expand` segue o `Link` até trazer todos os pedidos em andamento; os finalizados vêm de 20 em 20.
 
 ## Como rodar
 
@@ -29,4 +30,4 @@ Conta de visitante: `teste` / `123456` (criada pela API ao ligar). O `ng serve` 
 npm test -- --watch=false --browsers=ChromeHeadless
 ```
 
-15 testes (Jasmine + Karma): interceptor com `HttpTestingController` (token, erro por código, sem conexão, 401), mensagens por código, guard e o quadro (colunas por status, botões vindos do backend, `TRANSICAO_INVALIDA`).
+21 testes (Jasmine + Karma): interceptor com `HttpTestingController` (token, erro por código, sem conexão, 401), mensagens por código, guard e o quadro (colunas por status, botões vindos do backend, `TRANSICAO_INVALIDA`, "Ver mais") e o serviço (páginas, `If-Match`).
