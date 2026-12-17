@@ -1,5 +1,6 @@
 package com.rango.rastreador.metricas;
 
+import com.rango.rastreador.comum.RastreioFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,8 +41,7 @@ public class ContadorRequisicoes extends OncePerRequestFilter {
     /** Saude e metricas sao chamadas por robo o tempo todo: entrariam como sucesso e esconderiam o erro. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String caminho = request.getRequestURI();
-        return "/api/saude".equals(caminho) || caminho.startsWith("/actuator");
+        return RastreioFilter.chamadaDeRobo(request);
     }
 
     @Override

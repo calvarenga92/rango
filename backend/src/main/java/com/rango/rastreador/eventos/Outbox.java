@@ -2,9 +2,11 @@ package com.rango.rastreador.eventos;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rango.rastreador.comum.RastreioFilter;
 import com.rango.rastreador.pedido.StatusPedido;
 import java.time.Instant;
 import java.util.UUID;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,7 +36,8 @@ public class Outbox {
         if (!ligada) {
             return; // sem fila configurada ninguem publicaria: a tabela so cresceria
         }
-        EventoPedido evento = new EventoPedido(UUID.randomUUID().toString(), pedidoId, status, Instant.now());
+        EventoPedido evento = new EventoPedido(UUID.randomUUID().toString(), pedidoId, status, Instant.now(),
+                MDC.get(RastreioFilter.RASTREIO));
         try {
             repositorio.save(new EventoOutbox(evento.eventoId(), json.writeValueAsString(evento), evento.ocorridoEm()));
         } catch (JsonProcessingException e) {

@@ -106,7 +106,8 @@ Erros seguem um contrato único:
   "codigo": "TRANSICAO_INVALIDA",
   "mensagem": "Não é possível mudar o status de RECEBIDO para ENTREGUE",
   "momento": "2026-10-16T20:53:52Z",
-  "detalhes": ["opcional, usado em erro de validação"]
+  "detalhes": ["opcional, usado em erro de validação"],
+  "rastreio": "a1b2c3d4e5f6"
 }
 ```
 
@@ -230,6 +231,14 @@ De 25 usuários em diante a vazão para de crescer e só o tempo de resposta sob
 
 **O que a carga achou:** duas mudanças de status ao mesmo tempo davam 500 (`SQLITE_BUSY`). Agora quem perde a disputa refaz a transação, lê o pedido já atualizado e a regra decide; se nem assim der, a resposta é 503 com `Retry-After`. `PedidoConcorrenciaIT` falhava 10 de 10 antes da correção.
 
+### Código de rastreio nos logs
+
+Cada requisição ganha um código, e toda linha de log escrita por ela sai com ele: `[a1b2c3d4e5f6]`. O mesmo código volta no cabeçalho `X-Request-Id` e no campo `rastreio` do erro. Num erro 500, a tela mostra o código, e ele leva direto à linha com a causa.
+
+- **Começo:** `RastreioFilter` roda antes da segurança, então 401 e 429 também têm código. No fim ele escreve uma linha com método, rota, status e tempo, sem a query e sem dado do usuário.
+- **Código de fora:** quem chama pode mandar o seu em `X-Request-Id`. Só vale com letras, números, `-` e `_`, de 8 a 64 caracteres; o resto é trocado, para ninguém forjar uma linha de log.
+- **Fila:** o aviso é criado segundos depois, em outra thread. O código vai dentro do evento da outbox, e o consumidor o recoloca no log.
+
 ### Esteira no GitHub Actions
 
 Todo push e pull request na `main` roda `mvn verify` (unitários, integração, Oracle e Redis via Testcontainers) e `lint` + `build` do front. O deploy segue automático: API no Render por imagem Docker, front na Vercel.
@@ -256,7 +265,7 @@ Escolhi `sessionStorage` em vez de `localStorage`: a sessão morre quando a aba 
 
 Testes unitários (`*Test`) rodam no Surefire com `mvn test`: são rápidos e não sobem contexto. Testes de integração (`*IT`) rodam no Failsafe com `mvn verify`: sobem a aplicação inteira e batem na API real, passando pelo filtro JWT.
 
-A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 99 testes no total, incluindo os que sobem Oracle, Redis e RabbitMQ de verdade, cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
+A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 106 testes no total, incluindo os que sobem Oracle, Redis e RabbitMQ de verdade, cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
 
 ## O que eu faria com mais tempo
 

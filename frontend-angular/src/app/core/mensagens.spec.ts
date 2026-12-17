@@ -16,6 +16,11 @@ describe('mensagemDoErro', () => {
     expect(mensagemDoErro(new ErroApi(418, 'NOVO_CODIGO', 'Texto do servidor'))).toBe('Texto do servidor');
   });
 
+  it('erro interno mostra o código que leva ao log', () => {
+    const erro = new ErroApi(500, 'ERRO_INTERNO', 'Ocorreu um erro inesperado', [], 'a1b2c3d4e5f6');
+    expect(mensagemDoErro(erro)).toContain('a1b2c3d4e5f6');
+  });
+
   it('erro que não é da API vira mensagem genérica', () => {
     expect(mensagemDoErro(new Error('boom'))).toBe('Ocorreu um erro inesperado.');
   });

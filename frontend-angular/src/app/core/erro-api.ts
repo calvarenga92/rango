@@ -8,6 +8,7 @@ export class ErroApi extends Error {
     readonly codigo: string,
     mensagem: string,
     readonly detalhes: string[] = [],
+    readonly rastreio?: string,
   ) {
     super(mensagem);
     this.name = 'ErroApi';
@@ -24,6 +25,7 @@ export class ErroApi extends Error {
       corpo.codigo ?? 'ERRO_DESCONHECIDO',
       corpo.mensagem ?? 'Não foi possível completar a operação',
       corpo.detalhes ?? [],
+      corpo.rastreio,
     );
   }
 }

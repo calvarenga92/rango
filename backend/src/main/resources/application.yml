@@ -93,5 +93,10 @@ management:
       maximum-expected-value:
         http.server.requests: 5s
 
+# Codigo da requisicao em toda linha de log (ver RastreioFilter). Vazio fora de uma requisicao.
+logging:
+  pattern:
+    correlation: "[%X{rastreio:-}] "
+
 server:
   port: ${PORT:8080}

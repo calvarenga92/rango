@@ -1,6 +1,8 @@
 package com.rango.rastreador.seguranca;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rango.rastreador.comum.ApiError;
+import com.rango.rastreador.comum.RastreioFilter;
 import com.rango.rastreador.redis.RedisSeguro;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,6 +36,7 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final LimiteRequisicoesFilter limiteRequisicoesFilter;
+    private final ObjectMapper json;
     private final String tokenMetricas;
 
     public SecurityConfig(JwtAuthFilter jwtAuthFilter, RedisSeguro redis, ObjectMapper json,
@@ -41,6 +44,7 @@ public class SecurityConfig {
                           @Value("${app.limite.anonimo-por-minuto:30}") int limiteAnonimo,
                           @Value("${app.metricas.token:}") String tokenMetricas) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.json = json;
         this.tokenMetricas = tokenMetricas;
         this.limiteRequisicoesFilter = new LimiteRequisicoesFilter(redis, json, limiteAutenticado, limiteAnonimo);
     }
@@ -78,7 +82,8 @@ public class SecurityConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining",
-                "Idempotency-Replayed", "X-Cache", HttpHeaders.ETAG, HttpHeaders.LINK, "X-Total-Count"));
+                "Idempotency-Replayed", "X-Cache", HttpHeaders.ETAG, HttpHeaders.LINK, "X-Total-Count",
+                RastreioFilter.CABECALHO));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
@@ -113,7 +118,6 @@ public class SecurityConfig {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(
-                "{\"codigo\":\"%s\",\"mensagem\":\"%s\"}".formatted(codigo, mensagem));
+        json.writeValue(response.getWriter(), ApiError.de(codigo, mensagem));
     }
 }

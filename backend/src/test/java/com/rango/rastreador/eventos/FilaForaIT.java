@@ -94,7 +94,7 @@ class FilaForaIT {
     @DisplayName("o mesmo evento entregue duas vezes vira um aviso so")
     void eventoRepetido() throws Exception {
         long id = criar();
-        EventoPedido evento = new EventoPedido("repetido-1", id, StatusPedido.SAIU_PARA_ENTREGA, Instant.now());
+        EventoPedido evento = new EventoPedido("repetido-1", id, StatusPedido.SAIU_PARA_ENTREGA, Instant.now(), null);
         notificacoes.registrar(evento);
         notificacoes.registrar(evento);
 

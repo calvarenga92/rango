@@ -20,6 +20,10 @@ const POR_CODIGO: Record<string, string> = {
 export function mensagemDoErro(erro: unknown): string {
   if (erro instanceof ErroApi) {
     if (erro.detalhes.length > 0) return erro.detalhes.join(' ');
+    // falha nossa: o código leva direto às linhas de log desta chamada
+    if (erro.codigo === 'ERRO_INTERNO' && erro.rastreio) {
+      return `Algo deu errado do nosso lado. Se continuar, informe o código ${erro.rastreio}.`;
+    }
     return POR_CODIGO[erro.codigo] ?? erro.message;
   }
   return 'Ocorreu um erro inesperado.';

@@ -30,4 +30,4 @@ Conta de visitante: `teste` / `123456` (criada pela API ao ligar). O `ng serve` 
 npm test -- --watch=false --browsers=ChromeHeadless
 ```
 
-21 testes (Jasmine + Karma): interceptor com `HttpTestingController` (token, erro por código, sem conexão, 401), mensagens por código, guard e o quadro (colunas por status, botões vindos do backend, `TRANSICAO_INVALIDA`, "Ver mais") e o serviço (páginas, `If-Match`).
+22 testes (Jasmine + Karma): interceptor com `HttpTestingController` (token, erro por código, sem conexão, 401), mensagens por código, guard e o quadro (colunas por status, botões vindos do backend, `TRANSICAO_INVALIDA`, "Ver mais") e o serviço (páginas, `If-Match`).

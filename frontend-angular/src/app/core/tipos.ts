@@ -54,4 +54,6 @@ export interface CorpoErro {
   mensagem: string;
   momento: string;
   detalhes?: string[];
+  /** Código da requisição no log da API. */
+  rastreio?: string;
 }
