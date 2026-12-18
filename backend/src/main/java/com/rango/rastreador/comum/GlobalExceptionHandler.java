@@ -10,6 +10,7 @@ import com.rango.rastreador.pedido.TransicaoInvalidaException;
 import com.rango.rastreador.pedido.VersaoDesatualizadaException;
 import com.rango.rastreador.usuario.CredenciaisInvalidasException;
 import com.rango.rastreador.usuario.EmailJaCadastradoException;
+import com.rango.rastreador.usuario.SessaoExpiradaException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -123,6 +124,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> credenciaisInvalidas(CredenciaisInvalidasException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ApiError.de("CREDENCIAIS_INVALIDAS", ex.getMessage()));
+    }
+
+    @ExceptionHandler(SessaoExpiradaException.class)
+    public ResponseEntity<ApiError> sessaoExpirada(SessaoExpiradaException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ApiError.de("SESSAO_EXPIRADA", ex.getMessage()));
     }
 
     // Os tres abaixo sao erro de quem chamou. Sem eles cairiam no 500 e disparariam o alerta a toa.

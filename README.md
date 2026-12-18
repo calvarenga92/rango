@@ -41,7 +41,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-O banco SQLite é criado automaticamente em `backend/rastreador.db` na primeira execução.
+O banco SQLite é criado em `backend/rastreador.db` na primeira execução, pelas migrações Flyway de `db/migration/sqlite/`.
 
 **Frontend** (sobe em `http://localhost:5173`):
 
@@ -67,7 +67,7 @@ docker compose -f docker-compose.oracle.yml up -d
 mvn spring-boot:run -Dspring-boot.run.profiles=oracle
 ```
 
-No Oracle o schema é criado pelas migrações Flyway (`db/migration/oracle/`) e o Hibernate só valida (`ddl-auto: validate`).
+O Oracle tem as próprias migrações, em `db/migration/oracle/`.
 
 **Testes:**
 
@@ -86,8 +86,10 @@ Todas as rotas abaixo de `/api/pedidos` exigem o header `Authorization: Bearer <
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/api/auth/cadastro` | Cria usuário e devolve token |
-| POST | `/api/auth/login` | Autentica e devolve token |
+| POST | `/api/auth/cadastro` | Cria usuário e devolve o par de tokens (acesso e refresh) |
+| POST | `/api/auth/login` | Autentica e devolve o par de tokens |
+| POST | `/api/auth/renovar` | Troca o refresh token por um par novo (401 `SESSAO_EXPIRADA` se a sessão acabou) |
+| POST | `/api/auth/sair` | Encerra a sessão: nenhum refresh token daquele login volta a valer |
 | POST | `/api/pedidos` | Cria pedido com itens |
 | GET | `/api/pedidos` | Lista pedidos, dos mais novos para os mais antigos: `status` (um ou mais), `pagina` (começa em 0) e `tamanho` (até 100). Total em `X-Total-Count`, próxima página em `Link` |
 | GET | `/api/pedidos/{id}` | Busca pedido por id (cabeçalho `X-Cache`: `HIT`, `MISS` ou `BYPASS`; `ETag` com a versão) |
@@ -139,11 +141,22 @@ O valor total é calculado a partir dos itens, não armazenado em coluna. O pre�
 
 ### Autenticação stateless com JWT
 
-Sem sessão no servidor: cada requisição carrega o próprio token. Isso permite escalar horizontalmente sem sticky session nem store de sessão compartilhado.
+Cada requisição carrega o próprio token, e a API confere a assinatura sem ir ao banco. Isso permite escalar horizontalmente sem sticky session.
 
 Senhas são gravadas com BCrypt, que tem salt próprio por senha e custo ajustável — feito para ser lento, ao contrário de MD5 e SHA.
 
 **Login responde igual para e-mail inexistente e para senha errada.** É proposital: respostas diferentes permitem enumerar quem tem conta no sistema, o que vira insumo para phishing e força bruta direcionada.
+
+### Sessão que se renova e pode ser encerrada
+
+Um JWT não pode ser cancelado: quem copiar um usa até ele vencer. Por isso o token de acesso vale **15 minutos**, e quem mantém a pessoa logada é o refresh token, que vale até 7 dias e mora no banco.
+
+- **Cada refresh token vale uma vez.** Renovar devolve outro par. Se um token já trocado reaparece, alguém o copiou; como não dá para saber quem é o dono, a sessão inteira cai. Há uma tolerância de 10 segundos para duas abas renovando juntas ou uma resposta que se perdeu na rede.
+- **O banco guarda só o SHA-256.** Ler a tabela não dá acesso a nenhuma conta. Não é BCrypt porque o token tem 256 bits aleatórios: não há o que adivinhar.
+- **Renovar não estica o prazo:** os 7 dias contam do login.
+- **Nos fronts**, uma chamada recusada renova o token e se repete sozinha. Várias recusadas juntas esperam a mesma renovação. Falha de rede ou servidor ocupado não desloga ninguém.
+
+Limites conhecidos: os tokens ficam no armazenamento do navegador, ao alcance de um XSS. Um cookie `HttpOnly` evitaria isso, mas aqui front e API estão em sites diferentes, e navegadores bloqueiam cookie de terceiros. No front em React a sessão é por aba: duplicar a aba copia o refresh token, e a segunda a renovar encerra as duas. Depois de sair, o token de acesso já emitido ainda vale até vencer.
 
 ### open-in-view desligado
 
@@ -157,9 +170,13 @@ O `@PreUpdate` que atualiza `atualizadoEm` só dispara no flush, que por padrão
 
 A correção foi `saveAndFlush` apenas nesse ponto. Não é algo para espalhar: forçar flush em todo lugar anula o batching do Hibernate.
 
-### Oracle com schema versionado (Flyway) e Hibernate só validando
+### Schema versionado (Flyway) e Hibernate só validando
 
-O perfil `oracle` roda a mesma API no Oracle 23ai. O schema nasce das migrações em `db/migration/oracle/`, revisadas à mão, e não do `ddl-auto`: toda mudança de banco vira um arquivo versionado, com histórico em `flyway_schema_history`. O Hibernate fica em `validate` e derruba a aplicação na subida se entidade e tabela divergirem.
+O schema nasce de migrações revisadas à mão, e não do `ddl-auto`: toda mudança de banco vira um arquivo versionado, com histórico em `flyway_schema_history`. O Hibernate fica em `validate` e derruba a aplicação na subida se entidade e tabela divergirem. SQLite e Oracle têm pastas separadas, porque os tipos e os índices são diferentes.
+
+O SQLite já existia antes do Flyway, criado pelo `ddl-auto`. Um banco desses tem as tabelas e nenhum histórico, e a V1 falharia nele. `MigracaoSqlite` descobre em que versão ele parou, registra esse ponto e aplica só o que falta, sem perder dado (`MigracaoSqliteTest` cobre cada ponto de partida). De quebra, entraram os índices que o `ddl-auto` nunca criou.
+
+O perfil `oracle` roda a mesma API no Oracle 23ai.
 
 Pontos que são do Oracle: `IDENTITY` (12c+) para gerar o id, `VARCHAR2(n CHAR)` para contar caracteres e não bytes, `NUMBER(10,2)` para dinheiro, `CHECK` com os status válidos (o banco também protege a regra) e índice explícito em `item_pedido.pedido_id` — o Oracle não indexa chave estrangeira sozinho, e sem ele o `join fetch` da listagem faria full scan.
 

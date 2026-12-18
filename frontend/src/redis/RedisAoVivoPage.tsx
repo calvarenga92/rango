@@ -79,7 +79,7 @@ function Registro({ linhas }: { linhas: Linha[] }) {
 }
 
 export function RedisAoVivoPage() {
-  const { token, sair } = useAuth();
+  const { sair } = useAuth();
   const [saude, setSaude] = useState<Saude | null>(null);
   const [pedidoId, setPedidoId] = useState<number | null>(null);
 
@@ -91,12 +91,12 @@ export function RedisAoVivoPage() {
   // Um pedido de verdade para ler e reservar: o primeiro do quadro.
   useEffect(() => {
     void atualizarSaude();
-    void requisitarDetalhado<Pedido[]>('/api/pedidos', { token }).then((r) => {
+    void requisitarDetalhado<Pedido[]>('/api/pedidos').then((r) => {
       if (r.status === 401) sair();
       const primeiro = r.dados?.[0];
       if (primeiro) setPedidoId(primeiro.id);
     });
-  }, [token, sair, atualizarSaude]);
+  }, [sair, atualizarSaude]);
 
   const estado = saude ? ESTADO_REDIS[saude.redis] : null;
 
@@ -148,28 +148,24 @@ export function RedisAoVivoPage() {
         </section>
 
         <div className="redis-grade">
-          <BlocoCache token={token} pedidoId={pedidoId} aoTerminar={atualizarSaude} />
-          <BlocoLimite token={token} />
-          <BlocoIdempotencia token={token} />
-          <BlocoReserva token={token} pedidoId={pedidoId} />
+          <BlocoCache pedidoId={pedidoId} aoTerminar={atualizarSaude} />
+          <BlocoLimite />
+          <BlocoIdempotencia />
+          <BlocoReserva pedidoId={pedidoId} />
         </div>
       </main>
     </div>
   );
 }
 
-interface PropsBloco {
-  token: string | null;
-}
-
-function BlocoCache({ token, pedidoId, aoTerminar }: PropsBloco & { pedidoId: number | null; aoTerminar: () => void }) {
+function BlocoCache({ pedidoId, aoTerminar }: { pedidoId: number | null; aoTerminar: () => void }) {
   const { linhas, anotar } = useRegistro();
   const [ocupado, setOcupado] = useState(false);
 
   async function ler() {
     if (pedidoId === null) return;
     setOcupado(true);
-    const r = await requisitarDetalhado<Pedido>(`/api/pedidos/${pedidoId}`, { token });
+    const r = await requisitarDetalhado<Pedido>(`/api/pedidos/${pedidoId}`);
     const origem = r.cabecalhos.get('X-Cache');
     if (r.status !== 200) anotar(erroDe(r), 'ruim');
     else if (origem === 'HIT') anotar(`HIT em ${r.ms} ms: veio do Redis, o banco nem foi consultado.`, 'bom');
@@ -204,7 +200,7 @@ function BlocoCache({ token, pedidoId, aoTerminar }: PropsBloco & { pedidoId: nu
   );
 }
 
-function BlocoLimite({ token }: PropsBloco) {
+function BlocoLimite() {
   const { linhas, anotar } = useRegistro();
   const [ocupado, setOcupado] = useState(false);
   const [limite, setLimite] = useState<{ total: number; sobra: number } | null>(null);
@@ -212,7 +208,7 @@ function BlocoLimite({ token }: PropsBloco) {
   async function gastar() {
     setOcupado(true);
     for (let i = 0; i < 10; i += 1) {
-      const r = await requisitarDetalhado('/api/pedidos', { token });
+      const r = await requisitarDetalhado('/api/pedidos');
       const total = Number(r.cabecalhos.get('X-RateLimit-Limit'));
       const sobra = Number(r.cabecalhos.get('X-RateLimit-Remaining'));
       if (total) setLimite({ total, sobra });
@@ -266,7 +262,7 @@ function BlocoLimite({ token }: PropsBloco) {
   );
 }
 
-function BlocoIdempotencia({ token }: PropsBloco) {
+function BlocoIdempotencia() {
   const { linhas, anotar } = useRegistro();
   const [ocupado, setOcupado] = useState(false);
 
@@ -274,7 +270,6 @@ function BlocoIdempotencia({ token }: PropsBloco) {
     return requisitarDetalhado<Pedido>('/api/pedidos', {
       metodo: 'POST',
       corpo,
-      token,
       cabecalhos: { 'Idempotency-Key': chave },
     });
   }
@@ -356,16 +351,16 @@ function BlocoIdempotencia({ token }: PropsBloco) {
   );
 }
 
-function BlocoReserva({ token, pedidoId }: PropsBloco & { pedidoId: number | null }) {
+function BlocoReserva({ pedidoId }: { pedidoId: number | null }) {
   const { linhas, anotar } = useRegistro();
   const [estado, setEstado] = useState<ReservaEstado | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   const consultar = useCallback(async () => {
     if (pedidoId === null) return;
-    const r = await requisitarDetalhado<ReservaEstado>(`/api/pedidos/${pedidoId}/reserva`, { token });
+    const r = await requisitarDetalhado<ReservaEstado>(`/api/pedidos/${pedidoId}/reserva`);
     if (r.status === 200 && r.dados) setEstado(r.dados);
-  }, [pedidoId, token]);
+  }, [pedidoId]);
 
   // Enquanto há reserva, pergunta ao Redis quanto falta (é o PTTL da chave, não um relógio da tela).
   useEffect(() => {
@@ -377,7 +372,7 @@ function BlocoReserva({ token, pedidoId }: PropsBloco & { pedidoId: number | nul
   async function reservar() {
     if (pedidoId === null) return;
     setOcupado(true);
-    const r = await requisitarDetalhado(`/api/pedidos/${pedidoId}/reserva`, { metodo: 'POST', token });
+    const r = await requisitarDetalhado(`/api/pedidos/${pedidoId}/reserva`, { metodo: 'POST' });
     if (r.status === 200) anotar(`Pedido #${pedidoId} reservado por 2 min. A chave some sozinha quando o TTL zerar.`, 'bom');
     else anotar(`${r.status}: ${erroDe(r)}`, 'ruim');
     await consultar();
@@ -387,7 +382,7 @@ function BlocoReserva({ token, pedidoId }: PropsBloco & { pedidoId: number | nul
   async function liberar() {
     if (pedidoId === null) return;
     setOcupado(true);
-    const r = await requisitarDetalhado(`/api/pedidos/${pedidoId}/reserva`, { metodo: 'DELETE', token });
+    const r = await requisitarDetalhado(`/api/pedidos/${pedidoId}/reserva`, { metodo: 'DELETE' });
     if (r.status === 204) anotar('Reserva liberada: a chave foi apagada antes do prazo.', 'neutro');
     else anotar(`${r.status}: ${erroDe(r)}`, 'ruim');
     await consultar();

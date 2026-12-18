@@ -43,7 +43,7 @@ class OpenApiIT {
 
         List<String> nomes = new ArrayList<>();
         rotas.fieldNames().forEachRemaining(nomes::add);
-        assertThat(nomes).containsExactlyInAnyOrder("/api/auth/cadastro", "/api/auth/login", "/api/saude",
+        assertThat(nomes).containsExactlyInAnyOrder("/api/auth/cadastro", "/api/auth/login", "/api/auth/renovar", "/api/auth/sair", "/api/saude",
                 "/api/pedidos", "/api/pedidos/{id}", "/api/pedidos/{id}/status", "/api/pedidos/{id}/reserva",
                 "/api/pedidos/{id}/notificacoes");
         assertThat(codigosDe(rotas.at("/~1api~1pedidos~1{id}~1status/patch")))

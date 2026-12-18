@@ -7,9 +7,10 @@ spring:
     driver-class-name: org.sqlite.JDBC
 
   jpa:
-    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    database-platform: com.rango.rastreador.banco.DialetoSqlite
     hibernate:
-      ddl-auto: update
+      # O schema vem das migracoes; o Hibernate so confere se entidade e tabela batem.
+      ddl-auto: validate
     open-in-view: false
 
   # O Redis e montado pela RedisConfig so quando REDIS_URL existe; a autoconfiguracao padrao
@@ -20,9 +21,9 @@ spring:
       - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
 
-  # Migracoes Flyway so no perfil oracle (ver application-oracle.yml); o SQLite segue com ddl-auto.
+  # Cada banco tem a sua pasta de migracoes (a do Oracle esta em application-oracle.yml).
   flyway:
-    enabled: false
+    locations: classpath:db/migration/sqlite
 
 app:
   # Conta de visitante (teste / 123456) e pedidos de exemplo ao ligar.
@@ -30,7 +31,13 @@ app:
     ativo: ${DEMO_ATIVO:true}
   jwt:
     secret: ${JWT_SECRET:chave-de-desenvolvimento-trocar-em-producao-min-32-bytes}
-    expiracao-minutos: 120
+    # Curto porque nao da para cancelar: quem renova e o refresh token.
+    expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:15}
+  refresh:
+    # Prazo maximo de um login, por mais que ele seja renovado.
+    expiracao-dias: 7
+    # Token ja trocado que volta dentro deste prazo e corrida entre abas, nao roubo.
+    tolerancia-segundos: 10
   redis:
     # Vazio = sem Redis: a API funciona igual, sem cache, limite, idempotencia nem reserva.
     url: ${REDIS_URL:}

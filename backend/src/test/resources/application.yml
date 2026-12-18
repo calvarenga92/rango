@@ -4,13 +4,19 @@ spring:
     driver-class-name: org.sqlite.JDBC
 
   jpa:
-    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    database-platform: com.rango.rastreador.banco.DialetoSqlite
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
     open-in-view: false
 
   flyway:
-    enabled: false
+    locations: classpath:db/migration/sqlite
+    clean-disabled: false
+
+# Cada contexto de teste limpa o arquivo do banco antes de migrar (ver BancoLimpoNosTestes).
+teste:
+  banco:
+    limpar: true
 
 app:
   demo:

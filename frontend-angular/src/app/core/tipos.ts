@@ -46,6 +46,9 @@ export interface TokenResponse {
   token: string;
   tipo: string;
   expiraEmSegundos: number;
+  /** Vale uma vez: trocá-lo em /api/auth/renovar devolve outro par. */
+  refreshToken: string;
+  refreshExpiraEmSegundos: number;
 }
 
 /** Corpo de toda falha da API. O front decide o que mostrar pelo `codigo`, nunca pela mensagem. */

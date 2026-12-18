@@ -11,9 +11,9 @@ interface Pagina {
   temProxima: boolean;
 }
 
-async function buscarPagina(token: string | null, status: StatusPedido[], pagina: number, tamanho: number): Promise<Pagina> {
+async function buscarPagina(status: StatusPedido[], pagina: number, tamanho: number): Promise<Pagina> {
   const filtro = new URLSearchParams(status.map((s) => ['status', s]));
-  const r = await requisitarDetalhado<Pedido[]>(`/api/pedidos?${filtro}&pagina=${pagina}&tamanho=${tamanho}`, { token });
+  const r = await requisitarDetalhado<Pedido[]>(`/api/pedidos?${filtro}&pagina=${pagina}&tamanho=${tamanho}`);
   if (r.status === 0) throw new ErroApi(0, { codigo: 'SEM_CONEXAO' });
   if (r.status !== 200 || !r.dados) throw new ErroApi(r.status, (r.dados ?? {}) as Partial<CorpoErro>);
   return {
@@ -24,18 +24,18 @@ async function buscarPagina(token: string | null, status: StatusPedido[], pagina
 }
 
 /** Todos os pedidos em andamento: nenhum pode sumir do quadro por ser antigo. */
-export async function buscarEmAndamento(token: string | null): Promise<Pedido[]> {
+export async function buscarEmAndamento(): Promise<Pedido[]> {
   const pedidos: Pedido[] = [];
   for (let pagina = 0; ; pagina += 1) {
-    const atual = await buscarPagina(token, EM_ANDAMENTO, pagina, 100);
+    const atual = await buscarPagina(EM_ANDAMENTO, pagina, 100);
     pedidos.push(...atual.pedidos);
     if (!atual.temProxima) return pedidos;
   }
 }
 
 /** Finalizados só crescem: vêm em páginas, dos mais novos para os mais antigos. */
-export function buscarFinalizados(token: string | null, pagina: number): Promise<Pagina> {
-  return buscarPagina(token, STATUS_FINAIS, pagina, FINALIZADOS_POR_VEZ);
+export function buscarFinalizados(pagina: number): Promise<Pagina> {
+  return buscarPagina(STATUS_FINAIS, pagina, FINALIZADOS_POR_VEZ);
 }
 
 /** Junta sem repetir: um pedido pode mudar de página ou de status entre duas chamadas. Vale o mais recente. */

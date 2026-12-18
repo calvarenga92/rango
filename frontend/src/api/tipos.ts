@@ -48,6 +48,9 @@ export interface TokenResponse {
   token: string;
   tipo: string;
   expiraEmSegundos: number;
+  /** Vale uma vez: trocá-lo em /api/auth/renovar devolve outro par. */
+  refreshToken: string;
+  refreshExpiraEmSegundos: number;
 }
 
 export interface CorpoErro {

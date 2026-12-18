@@ -12,8 +12,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** O SQLite usa ddl-auto: update. Um banco criado antes da coluna versao precisa continuar funcionando. */
-@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=update")
+/** A API ligada num banco criado pelo ddl-auto, de antes do Flyway e da coluna versao. */
+@SpringBootTest(properties = "teste.banco.limpar=false")
 class BancoAntigoIT {
 
     @Autowired
@@ -25,6 +25,11 @@ class BancoAntigoIT {
         Files.deleteIfExists(arquivo);
         String url = "jdbc:sqlite:" + arquivo;
         try (var conexao = DriverManager.getConnection(url); var sql = conexao.createStatement()) {
+            sql.execute("create table usuario (id integer, email varchar(255) not null unique, "
+                    + "nome varchar(255) not null, senha_hash varchar(255) not null, primary key (id))");
+            sql.execute("create table item_pedido (id integer, descricao varchar(255) not null, "
+                    + "preco_unitario numeric(10,2) not null, quantidade integer not null, "
+                    + "pedido_id bigint not null, primary key (id))");
             sql.execute("create table pedido (id integer primary key, atualizado_em timestamp not null, "
                     + "cliente varchar(255) not null, criado_em timestamp not null, "
                     + "endereco_entrega varchar(255) not null, status varchar(20) not null)");

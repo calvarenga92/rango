@@ -2,7 +2,6 @@ import { createContext, use } from 'react';
 import type { Credenciais } from '../api/tipos';
 
 export interface Autenticacao {
-  token: string | null;
   autenticado: boolean;
   entrar: (credenciais: Credenciais) => Promise<void>;
   cadastrar: (nome: string, credenciais: Credenciais) => Promise<void>;

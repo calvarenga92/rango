@@ -1,4 +1,5 @@
-import type { CorpoErro } from './tipos';
+import { sessao } from './sessao';
+import type { CorpoErro, TokenResponse } from './tipos';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
@@ -21,7 +22,6 @@ export class ErroApi extends Error {
 interface Opcoes {
   metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   corpo?: unknown;
-  token?: string | null;
   cabecalhos?: Record<string, string>;
 }
 
@@ -71,21 +71,59 @@ export async function requisitar<T>(caminho: string, opcoes: Opcoes = {}): Promi
   }
 }
 
-async function chamar<T>(caminho: string, opcoes: Opcoes): Promise<T> {
-  const { metodo = 'GET', corpo, token, cabecalhos } = opcoes;
+function buscar(caminho: string, { metodo = 'GET', corpo, cabecalhos }: Opcoes, token: string | null) {
+  return fetch(`${BASE_URL}${caminho}`, {
+    method: metodo,
+    headers: {
+      ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...cabecalhos,
+    },
+    body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
+  });
+}
 
+/**
+ * Põe o token nas rotas que pedem login. Token recusado: renova e repete a chamada uma vez, sem a tela notar.
+ * Se a sessão acabou de verdade, devolve o 401; se a renovação falhou por outro motivo, devolve esse motivo,
+ * porque servidor ocupado não é sessão expirada.
+ */
+async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
+  const token = caminho.startsWith('/api/pedidos') ? sessao.token() : null;
+  const resposta = await buscar(caminho, opcoes, token);
+  if (resposta.status !== 401 || token === null) return resposta;
+
+  const falha = await renovar(token);
+  if (falha) return falha.status === 401 ? resposta : falha.clone();
+  return buscar(caminho, opcoes, sessao.token());
+}
+
+let renovacao: Promise<Response | null> | null = null;
+
+/** Nulo = há token novo. Chamadas recusadas juntas esperam a mesma renovação: cada refresh token vale uma vez. */
+async function renovar(recusado: string): Promise<Response | null> {
+  if (sessao.token() !== recusado) return null;
+  renovacao ??= trocarPar().finally(() => {
+    renovacao = null;
+  });
+  return renovacao;
+}
+
+async function trocarPar(): Promise<Response | null> {
+  const refreshToken = sessao.refresh();
+  const resposta = await buscar('/api/auth/renovar', { metodo: 'POST', corpo: { refreshToken: refreshToken ?? '-' } }, null);
+  if (!resposta.ok) return resposta;
+  const par = (await resposta.json()) as TokenResponse;
+  // quem clicou em Sair no meio da renovação continua fora
+  if (sessao.refresh() === refreshToken) sessao.guardar(par);
+  return null;
+}
+
+async function chamar<T>(caminho: string, opcoes: Opcoes): Promise<T> {
   let resposta: Response;
 
   try {
-    resposta = await fetch(`${BASE_URL}${caminho}`, {
-      method: metodo,
-      headers: {
-        ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...cabecalhos,
-      },
-      body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
-    });
+    resposta = await enviar(caminho, opcoes);
   } catch {
     marcarLigando(false);
     throw new ErroApi(0, {
@@ -120,18 +158,9 @@ export interface RespostaDetalhada<T> {
  * Usado na página "Redis ao vivo", que mostra justamente o que a API respondeu e por quê.
  */
 export async function requisitarDetalhado<T>(caminho: string, opcoes: Opcoes = {}): Promise<RespostaDetalhada<T>> {
-  const { metodo = 'GET', corpo, token, cabecalhos } = opcoes;
   const inicio = performance.now();
   try {
-    const resposta = await fetch(`${BASE_URL}${caminho}`, {
-      method: metodo,
-      headers: {
-        ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...cabecalhos,
-      },
-      body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
-    });
+    const resposta = await enviar(caminho, opcoes);
     ultimaResposta = Date.now();
     marcarLigando(false);
     const texto = await resposta.text();

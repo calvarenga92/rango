@@ -1,8 +1,6 @@
 package com.rango.rastreador.usuario;
 
-public record TokenResponse(String token, String tipo, long expiraEmSegundos) {
-
-    public static TokenResponse bearer(String token, long expiraEmSegundos) {
-        return new TokenResponse(token, "Bearer", expiraEmSegundos);
-    }
+/** refreshExpiraEmSegundos = quanto falta para o fim da sessao; renovar nao aumenta esse prazo. */
+public record TokenResponse(String token, String tipo, long expiraEmSegundos,
+                            String refreshToken, long refreshExpiraEmSegundos) {
 }

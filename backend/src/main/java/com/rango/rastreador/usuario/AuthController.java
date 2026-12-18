@@ -20,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final SessaoService sessoes;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, SessaoService sessoes) {
         this.authService = authService;
+        this.sessoes = sessoes;
     }
 
     @Operation(summary = "Cria a conta e devolve o token")
@@ -38,5 +40,22 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.autenticar(request));
+    }
+
+    @Operation(summary = "Troca o refresh token por um par novo", description = "Cada refresh token vale uma vez. "
+            + "Reusar um que já foi trocado encerra a sessão inteira (401 SESSAO_EXPIRADA).")
+    @Erros({400, 401})
+    @PostMapping("/renovar")
+    public TokenResponse renovar(@Valid @RequestBody RefreshTokenRequest request) {
+        return sessoes.renovar(request.refreshToken());
+    }
+
+    @Operation(summary = "Encerra a sessão", description = "Nenhum refresh token deste login volta a valer. "
+            + "O token de acesso já emitido vale até vencer.")
+    @Erros({400})
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PostMapping("/sair")
+    public void sair(@Valid @RequestBody RefreshTokenRequest request) {
+        sessoes.encerrar(request.refreshToken());
     }
 }

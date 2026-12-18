@@ -1,6 +1,8 @@
 package com.rango.rastreador.usuario;
 
-import com.rango.rastreador.seguranca.JwtService;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,16 +12,18 @@ public class AuthService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
+    private final SessaoService sessoes;
 
     public AuthService(UsuarioRepository usuarioRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       SessaoService sessoes) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
+        this.sessoes = sessoes;
     }
 
+    @Retryable(retryFor = ConcurrencyFailureException.class, maxAttempts = 8,
+            backoff = @Backoff(delay = 20, maxDelay = 300, multiplier = 2, random = true))
     @Transactional
     public TokenResponse cadastrar(CadastroRequest request) {
         if (usuarioRepository.existsByEmail(request.email())) {
@@ -31,12 +35,12 @@ public class AuthService {
                 request.email(),
                 passwordEncoder.encode(request.senha()));
 
-        usuarioRepository.save(usuario);
-
-        return gerarResposta(usuario.getEmail());
+        return sessoes.abrir(usuarioRepository.save(usuario));
     }
 
-    @Transactional(readOnly = true)
+    @Retryable(retryFor = ConcurrencyFailureException.class, maxAttempts = 8,
+            backoff = @Backoff(delay = 20, maxDelay = 300, multiplier = 2, random = true))
+    @Transactional
     public TokenResponse autenticar(LoginRequest request) {
         Usuario usuario = usuarioRepository.findByEmail(request.email())
                 .orElseThrow(CredenciaisInvalidasException::new);
@@ -45,12 +49,6 @@ public class AuthService {
             throw new CredenciaisInvalidasException();
         }
 
-        return gerarResposta(usuario.getEmail());
-    }
-
-    private TokenResponse gerarResposta(String email) {
-        return TokenResponse.bearer(
-                jwtService.gerarToken(email),
-                jwtService.getValidadeEmSegundos());
+        return sessoes.abrir(usuario);
     }
 }

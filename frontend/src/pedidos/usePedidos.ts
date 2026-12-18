@@ -9,7 +9,7 @@ import { STATUS_FINAIS } from './rotulos';
 type Situacao = 'carregando' | 'pronto' | 'erro';
 
 export function usePedidos() {
-  const { token, sair } = useAuth();
+  const { sair } = useAuth();
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [situacao, setSituacao] = useState<Situacao>('carregando');
@@ -17,10 +17,10 @@ export function usePedidos() {
   const [finalizados, setFinalizados] = useState({ total: 0, paginas: 1, temMais: false });
 
   const buscarTudo = useCallback(async () => {
-    const [emAndamento, ultimos] = await Promise.all([buscarEmAndamento(token), buscarFinalizados(token, 0)]);
+    const [emAndamento, ultimos] = await Promise.all([buscarEmAndamento(), buscarFinalizados(0)]);
     setPedidos(juntar(emAndamento, ultimos.pedidos));
     setFinalizados({ total: ultimos.total, paginas: 1, temMais: ultimos.temProxima });
-  }, [token]);
+  }, []);
 
   const carregar = useCallback(async () => {
     setSituacao('carregando');
@@ -36,10 +36,10 @@ export function usePedidos() {
   }, [buscarTudo]);
 
   const verMaisFinalizados = useCallback(async () => {
-    const proxima = await buscarFinalizados(token, finalizados.paginas);
+    const proxima = await buscarFinalizados(finalizados.paginas);
     setPedidos((atuais) => juntar(atuais, proxima.pedidos));
     setFinalizados((f) => ({ total: proxima.total, paginas: f.paginas + 1, temMais: proxima.temProxima }));
-  }, [token, finalizados.paginas]);
+  }, [finalizados.paginas]);
 
   useEffect(() => {
     void carregar();
@@ -50,13 +50,12 @@ export function usePedidos() {
       const criado = await requisitar<Pedido>('/api/pedidos', {
         metodo: 'POST',
         corpo: novo,
-        token,
         cabecalhos: { 'Idempotency-Key': chaveDoEnvio(novo) },
       });
       envioConcluido();
       setPedidos((atuais) => [criado, ...atuais]);
     },
-    [token],
+    [],
   );
 
   // Atualizacao otimista: a tela muda antes da resposta e volta atras se a API recusar.
@@ -77,7 +76,6 @@ export function usePedidos() {
         const atualizado = await requisitar<Pedido>(`/api/pedidos/${id}/status`, {
           metodo: 'PATCH',
           corpo: { status },
-          token,
           cabecalhos: versao === undefined ? undefined : { 'If-Match': `"${versao}"` },
         });
         setPedidos((atuais) => atuais.map((p) => (p.id === id ? atualizado : p)));
@@ -89,7 +87,7 @@ export function usePedidos() {
         throw causa;
       }
     },
-    [pedidos, token, buscarTudo],
+    [pedidos, buscarTudo],
   );
 
   return { pedidos, finalizados, verMaisFinalizados, situacao, erro, carregar, criar, alterarStatus, sair };

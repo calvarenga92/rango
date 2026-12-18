@@ -10,6 +10,7 @@ const POR_CODIGO: Record<string, string> = {
   SERVICO_OCUPADO: 'Muita gente mexendo ao mesmo tempo. Tente de novo em instantes.',
   PEDIDO_NAO_ENCONTRADO: 'Pedido não encontrado.',
   NAO_AUTENTICADO: 'Sua sessão expirou. Entre novamente.',
+  SESSAO_EXPIRADA: 'Sua sessão expirou. Entre novamente.',
   LIMITE_REQUISICOES: 'Muitas ações em pouco tempo. Aguarde alguns segundos e tente de novo.',
   REQUISICAO_EM_ANDAMENTO: 'Esse pedido ainda está sendo criado. Aguarde um instante.',
   CHAVE_IDEMPOTENCIA_REUTILIZADA: 'Não foi possível confirmar esse pedido. Tente enviar de novo.',
