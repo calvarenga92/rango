@@ -286,7 +286,6 @@ A separação permite rodar o ciclo rápido durante o desenvolvimento e o comple
 
 ## O que eu faria com mais tempo
 
-- **Flyway também no SQLite de produção.** No Oracle o schema já é versionado; o deploy gratuito ainda usa SQLite com `ddl-auto: update`.
 - **Refresh token.** Hoje o token expira em 2 horas e o usuário precisa entrar de novo. O front já trata o 401 como sessão expirada, então o encaixe existe.
 - **Paginação por cursor.** Por número de página, o banco ainda percorre as anteriores; com milhões de pedidos, continuar a partir do último visto é mais barato.
 - **Testes de componente no front** com React Testing Library, cobrindo os quatro estados e o rollback da atualização otimista.
