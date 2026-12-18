@@ -282,11 +282,10 @@ Escolhi `sessionStorage` em vez de `localStorage`: a sessão morre quando a aba 
 
 Testes unitários (`*Test`) rodam no Surefire com `mvn test`: são rápidos e não sobem contexto. Testes de integração (`*IT`) rodam no Failsafe com `mvn verify`: sobem a aplicação inteira e batem na API real, passando pelo filtro JWT.
 
-A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 106 testes no total, incluindo os que sobem Oracle, Redis e RabbitMQ de verdade, cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação e os endpoints de pedido — incluindo os casos de recusa.
+A separação permite rodar o ciclo rápido durante o desenvolvimento e o completo antes de cada push. São 116 testes no total, incluindo os que sobem Oracle, Redis e RabbitMQ de verdade, cobrindo a máquina de estados, o cálculo de valores, o fluxo de autenticação, a renovação da sessão e os endpoints de pedido — incluindo os casos de recusa.
 
 ## O que eu faria com mais tempo
 
-- **Refresh token.** Hoje o token expira em 2 horas e o usuário precisa entrar de novo. O front já trata o 401 como sessão expirada, então o encaixe existe.
 - **Paginação por cursor.** Por número de página, o banco ainda percorre as anteriores; com milhões de pedidos, continuar a partir do último visto é mais barato.
 - **Testes de componente no front** com React Testing Library, cobrindo os quatro estados e o rollback da atualização otimista.
 - **Docker Compose** para subir backend e frontend com um comando.
